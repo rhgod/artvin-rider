@@ -17,7 +17,8 @@ export class Simulation {
     this.terrain = track.buildTerrain();
     world.createCollider(RAPIER.ColliderDesc.trimesh(this.terrain.vertices, this.terrain.indices, flag).setFriction(0.6));
     this.ribbon = track.buildRibbon();
-    this.roadCollider = world.createCollider(
+    // Gerçek haritada yol, arazi ağının içindedir; ayrı bir yol çarpışması gerekmez.
+    if (!track.roadInTerrain) world.createCollider(
       RAPIER.ColliderDesc.trimesh(this.ribbon.vertices, this.ribbon.indices, flag).setFriction(0.5));
 
     this.rails = track.buildRails();
@@ -28,14 +29,21 @@ export class Simulation {
         .setFriction(0.15).setRestitution(0.2));
     }
 
-    // Meydandaki rampa (kama)
+    for (const points of track.solids ?? []) {
+      const hull = RAPIER.ColliderDesc.convexHull(points);
+      if (hull) world.createCollider(hull.setFriction(0.3));
+    }
+
+    // Meydandaki rampa (kama), varsa
     const m = track.ramp, y0 = track.road[track.startIndex].y;
-    const w = m.width / 2, l = m.length / 2;
-    this.rampPoints = new Float32Array([-w, 0, -l, w, 0, -l, -w, 0, l, w, 0, l, -w, m.height, l, w, m.height, l]);
-    this.rampPose = { x: m.x, y: y0 - 0.02, z: m.z, yaw: m.yaw };
-    this.rampCollider = world.createCollider(RAPIER.ColliderDesc.convexHull(this.rampPoints)
-      .setTranslation(m.x, y0 - 0.02, m.z)
-      .setRotation({ x: 0, y: Math.sin(m.yaw / 2), z: 0, w: Math.cos(m.yaw / 2) }).setFriction(0.6));
+    if (m) {
+      const w = m.width / 2, l = m.length / 2;
+      this.rampPoints = new Float32Array([-w, 0, -l, w, 0, -l, -w, 0, l, w, 0, l, -w, m.height, l, w, m.height, l]);
+      this.rampPose = { x: m.x, y: y0 - 0.02, z: m.z, yaw: m.yaw };
+      world.createCollider(RAPIER.ColliderDesc.convexHull(this.rampPoints)
+        .setTranslation(m.x, y0 - 0.02, m.z)
+        .setRotation({ x: 0, y: Math.sin(m.yaw / 2), z: 0, w: Math.cos(m.yaw / 2) }).setFriction(0.6));
+    }
 
     this.coneY = y0;
     this.cones = track.cones.map(() => {
@@ -46,9 +54,8 @@ export class Simulation {
     });
 
     this.vehicle = new Vehicle(RAPIER, world, config, (collider, x, z) => {
-      if (collider.handle === this.rampCollider.handle) return 'asphalt';
-      if (collider.handle !== this.roadCollider.handle) return 'ground';
-      return track.nearest(x, z, this.index).surface;
+      const n = track.nearest(x, z, this.index);
+      return n.dist <= n.half + 0.05 ? n.surface : 'ground';
     });
     this.falls = 0;
     this.restart();

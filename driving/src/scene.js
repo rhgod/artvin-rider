@@ -145,18 +145,8 @@ export function createCarMesh() {
   return { car, body, wheels, tail };
 }
 
-export function createScene(canvas, sim, track) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.shadowMap.enabled = true;
-  const scene = new THREE.Scene(), sky = new THREE.Color('#b9d3d6');
-  scene.background = sky; scene.fog = new THREE.Fog(sky, 140, 950);
-  const camera = new THREE.PerspectiveCamera(62, 1, 0.2, 1400);
-  scene.add(new THREE.HemisphereLight('#e3f1f5', '#5b6b4a', 1.9));
-  const sun = new THREE.DirectionalLight('#ffe9c2', 2.6);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
-  Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 300 });
-  scene.add(sun, sun.target);
-
+/** Test pistinin görünümü */
+function testWorld(scene, sim, track) {
   scene.add(terrainMesh(sim.terrain));
   const tones = { asphalt: '#53565a', wet: '#363d46', gravel: '#a3947a' };
   scene.add(ribbonMesh(sim.ribbon, new THREE.MeshLambertMaterial({ vertexColors: true }), (i) => tones[track.road[i].surface]));
@@ -190,6 +180,25 @@ export function createScene(canvas, sim, track) {
   rg.setIndex([0, 4, 1, 1, 4, 5, 2, 3, 4, 3, 5, 4, 0, 2, 4, 1, 5, 3]);
   const ramp = new THREE.Mesh(rg.toNonIndexed(), mat('#b98b4e', { side: THREE.DoubleSide })); ramp.geometry.computeVertexNormals();
   ramp.position.set(sim.rampPose.x, sim.rampPose.y, sim.rampPose.z); ramp.rotation.y = sim.rampPose.yaw; ramp.castShadow = true; scene.add(ramp);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), mat('#3f9c98'));
+  water.position.y = WATER_Y; scene.add(water);
+  scatter(scene, track); yayla(scene, track); mountains(scene);
+}
+
+/** world: map/ klasöründeki loadArtvinMap() sonucu; yoksa test pisti çizilir. */
+export function createScene(canvas, sim, track, world) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true;
+  const scene = new THREE.Scene(), sky = new THREE.Color(world ? '#a9c8da' : '#b9d3d6');
+  scene.background = sky; scene.fog = world ? new THREE.Fog('#bfd0d4', 700, 8500) : new THREE.Fog(sky, 140, 950);
+  const camera = new THREE.PerspectiveCamera(62, 1, world ? 0.4 : 0.2, world ? 11000 : 1400);
+  scene.add(new THREE.HemisphereLight('#e3f1f5', '#5b6b4a', 1.9));
+  const sun = new THREE.DirectionalLight('#ffe9c2', 2.6);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
+  Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 300 });
+  scene.add(sun, sun.target);
+
+  if (world) scene.add(world.group); else testWorld(scene, sim, track);
 
   const cones = sim.cones.map(() => {
     const g = new THREE.Group(), o = mat('#e8702a');
@@ -198,10 +207,6 @@ export function createScene(canvas, sim, track) {
     const w = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.13, 0.13, 8), mat('#fff')); w.position.y = 0.42; g.add(w);
     scene.add(g); return g;
   });
-
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), mat('#3f9c98'));
-  water.position.y = WATER_Y; scene.add(water);
-  scatter(scene, track); yayla(scene, track); mountains(scene);
 
   const model = createCarMesh(); scene.add(model.car);
 

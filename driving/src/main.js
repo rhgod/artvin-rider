@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Quaternion, Vector3 } from 'three';
 import { SURFACES } from './config.js';
-import { createTrack } from './track.js';
+import { MAPS, loadMap } from './maps.js';
 import { DT, Simulation } from './simulation.js';
 import { createScene } from './scene.js';
 import { createChaseCamera } from './camera.js';
@@ -12,13 +12,21 @@ import { autopilot } from './autopilot.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const BEST = 'artvin-rider-best-test';
 const clock = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 
 async function boot() {
-  await RAPIER.init();
-  const config = loadConfig(), track = createTrack(), sim = new Simulation(RAPIER, track, config);
-  const view = createScene($('game'), sim, track), chase = createChaseCamera(view.camera, track), sound = createSound();
+  const wanted = params.get('harita') ?? 'test';
+  if (MAPS[wanted]) $('menu-text').textContent = MAPS[wanted].intro;
+  const [map] = await Promise.all([loadMap(wanted), RAPIER.init()]);
+  const BEST = `artvin-rider-best-${map.id}`;
+  $('maps').hidden = Object.keys(MAPS).length < 2;
+  $('maps').append(...Object.entries(MAPS).map(([id, m]) => {
+    const a = document.createElement('a'); a.textContent = m.name; a.href = id === 'test' ? './' : `?harita=${id}`;
+    if (id === map.id) a.setAttribute('aria-current', 'true');
+    return a;
+  }));
+  const config = loadConfig(), track = map.track, sim = new Simulation(RAPIER, track, config);
+  const view = createScene($('game'), sim, track, map.world), chase = createChaseCamera(view.camera, track), sound = createSound();
   const tuning = createTuning(config, () => sim.applyConfig());
   let playing = false, noticeUntil = 0;
 
@@ -43,7 +51,7 @@ async function boot() {
   function finish() {
     let best = null;
     try { best = Number(localStorage.getItem(BEST)) || null; if (!best || sim.time < best) localStorage.setItem(BEST, String(sim.time)); } catch { /* yoksay */ }
-    $('menu').querySelector('h1').textContent = 'Yayladasın!';
+    $('menu').querySelector('h1').textContent = map.done;
     $('menu-text').textContent = `Süre ${clock(sim.time)}, düşüş ${sim.falls}. ${!best ? '' : sim.time < best ? `Yeni rekor! Önceki: ${clock(best)}` : `Rekorun: ${clock(best)}`}`;
     $('start').textContent = 'Tekrar sür'; $('menu').hidden = false; $('touch').hidden = true; playing = false;
   }
@@ -99,9 +107,10 @@ async function boot() {
       $('surface').textContent = v.grounded ? SURFACES[v.wheels.find((w) => w.grounded).surface].label : 'Havada';
       const left = Math.max(0, track.finish - sim.near.s);
       $('climb-fill').style.height = `${(100 * Math.min(1, sim.near.s / track.finish)).toFixed(1)}%`;
-      $('climb-text').textContent = `Yaylaya ${Math.round(left / 10) * 10} m`;
+      $('climb-text').textContent = `${map.goal} ${left < 1000 ? `${Math.round(left / 10) * 10} m` : `${(left / 1000).toFixed(1).replace('.', ',')} km`}`;
       if (sim.state === 'finished') finish();
     }
+    map.world?.update(view.camera);
     view.renderer.render(view.scene, view.camera);
     requestAnimationFrame(frame);
   }

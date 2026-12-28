@@ -51,7 +51,7 @@ async function boot() {
   // Fizik sabit adımla ilerler, görüntü iki adım arasını yumuşatır.
   const a = { p: new Vector3(), q: new Quaternion() }, b = { p: new Vector3(), q: new Quaternion() };
   const pos = new Vector3(), quat = new Quaternion(), idle = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
-  let last = performance.now(), acc = 0, falls = 0, puff = 0;
+  let jammed = 0, last = performance.now(), acc = 0, falls = 0, puff = 0;
   const { car, wheels, body, tail } = view.model;
 
   function frame(now) {
@@ -89,6 +89,9 @@ async function boot() {
     sound.update(v.speed, playing ? input.throttle : 0, v.skid);
 
     if (sim.falls !== falls) { falls = sim.falls; if (falls) notice('Uçuruma düştün!', 2.4); }
+    // Gaza basıp ilerleyemiyorsa çıkış yolunu hatırlat
+    jammed = playing && !sim.falling && (input.throttle || input.brake) && Math.abs(v.speed) < 0.7 ? jammed + dt : 0;
+    if (jammed > 2.5) { notice(document.body.classList.contains('touch') ? 'Sıkıştın mı? "Yola dön"e bas' : 'Sıkıştın mı? R ile yola dön', 2); jammed = 0; }
     if (noticeUntil && now > noticeUntil) { $('notice').classList.remove('on'); noticeUntil = 0; }
     if (playing) {
       $('time').textContent = clock(sim.time); $('falls').textContent = `Düşüş: ${sim.falls}`;

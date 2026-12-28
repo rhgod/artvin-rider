@@ -1,4 +1,4 @@
-// Takip kamerası. Araç düşerken yerinde kalıp aşağı bakar.
+// Takip kamerası. Araç düşerken yukarıdan izler.
 import { Vector3 } from 'three';
 
 export function createChaseCamera(camera, track) {
@@ -32,7 +32,14 @@ export function createChaseCamera(camera, track) {
         const n = track.nearest(camera.position.x, camera.position.z, hint, 30);
         camera.position.y = Math.max(camera.position.y, track.terrainHeight(camera.position.x, camera.position.z, n) + 0.9);
         look.copy(pos).addScaledVector(dir, 5); look.y += 0.9;
-      } else look.lerp(car, 1 - Math.exp(-6 * dt));
+      } else {
+        // Düşüş: yukarıdan ve yakından izle
+        const dx2 = camera.position.x - car.x, dz2 = camera.position.z - car.z, h = Math.hypot(dx2, dz2) || 1, k = 1 - Math.exp(-3.5 * dt);
+        const tx = car.x + (dx2 / h) * 9, tz = car.z + (dz2 / h) * 9, n = track.nearest(tx, tz);
+        const ty = Math.max(car.y + 8, track.terrainHeight(tx, tz, n) + 3);
+        camera.position.x += (tx - camera.position.x) * k; camera.position.y += (ty - camera.position.y) * k; camera.position.z += (tz - camera.position.z) * k;
+        look.lerp(car, 1 - Math.exp(-8 * dt));
+      }
       camera.lookAt(look);
       const fov = 60 + Math.min(speed, 38) * 0.4;
       camera.fov += snap ? fov - camera.fov : (fov - camera.fov) * (1 - Math.exp(-4 * dt));

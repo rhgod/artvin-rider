@@ -1,3 +1,4 @@
+const ROADS = new Set(['asphalt', 'broken', 'gravel', 'dirt', 'town']);
 const REACH = 60; // yoldan bu kadar uzağa kadar binalar katıdır (m)
 
 /** Noktanın herhangi bir yola yakın olup olmadığını hızlıca söyler. */
@@ -24,8 +25,18 @@ export function adaptTrack(track, { buildings = [], roads = [] } = {}, groundAt)
   // Rota dışındaki gerçek yollar da yoldur: zemin türünü haritanın kendisi söyler.
   const surfaceAt = groundAt && ((x, y, z) => {
     const s = groundAt(x, z, y)?.surface;
-    return s === 'asphalt' || s === 'gravel' || s === 'town' ? s : 'ground';
+    return ROADS.has(s) ? s : 'ground';
   });
+  // Verilen noktaya en yakın yol noktası ve yönü
+  const roadNear = (x, z) => {
+    let best = null, d = 200;
+    for (const { pts } of roads) for (let i = 0; i < pts.length - 1; i++) {
+      const p = pts[i], q = pts[i + 1], dx = q[0] - p[0], dz = q[2] - p[2], l = dx * dx + dz * dz || 1;
+      const f = Math.min(1, Math.max(0, ((x - p[0]) * dx + (z - p[2]) * dz) / l)), e = Math.hypot(x - p[0] - dx * f, z - p[2] - dz * f);
+      if (e < d) { d = e; best = { x: p[0] + dx * f, y: p[1] + (q[1] - p[1]) * f, z: p[2] + dz * f, yaw: Math.atan2(dx, dz) }; }
+    }
+    return best;
+  };
   // Arazinin tamamı katı olsun; yoksa rotadan uzak yollarda araç yerin içinden düşer.
-  return { ...track, buildTerrain: () => track.buildTerrain(Infinity), roadInTerrain: true, solids, surfaceAt };
+  return { ...track, buildTerrain: () => track.buildTerrain(Infinity), roadInTerrain: true, solids, surfaceAt, roadNear };
 }

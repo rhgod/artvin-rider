@@ -3,6 +3,8 @@ import { adaptTrack } from './adapt.js';
 import { createTrack } from './track.js';
 
 const real = Object.values(import.meta.glob('../../map/src/map.js'))[0];
+// Harita ekranı ve uçuş modu: map/src/ui.js, varsa
+export const loadUI = Object.values(import.meta.glob('../../map/src/ui.js'))[0];
 
 export const MAPS = {
   test: { name: 'Test pisti', intro: 'Yol dar, uçurum derin. Düşmeden yaylaya çık.', goal: 'Yaylaya', done: 'Yayladasın!' },

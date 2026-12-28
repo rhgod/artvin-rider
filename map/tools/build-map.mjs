@@ -135,7 +135,7 @@ for (const r of ROUTES) {
   const q = r.seq.map(s => nodes[s.k]), lock = q.map(() => false);
   r.seq.forEach((s, i) => { if (s.c.kind !== 'road' || i < 3 || i > q.length - 4) for (let j = i - 1; j <= i + 1; j++) lock[j] = true; });
   const rad = i => { const [a, b, c] = [q[i - 2], q[i], q[i + 2]]; if (!a || !c) return 1e9; const A = hyp(a.x - b.x, a.z - b.z), B = hyp(b.x - c.x, b.z - c.z), C = hyp(a.x - c.x, a.z - c.z), s = Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)); return s < 1e-6 ? 1e9 : A * B * C / (2 * s); };
-  for (let i = 2; i < q.length - 2; i++) if (!lock[i] && rad(i) < 24) for (let j = i - 5; j <= i + 5; j++) if (q[j] && !lock[j]) q[j].ex = Math.max(q[j].ex ?? 0, (rad(i) < 10 ? 3 : 1.8) * Math.min(1, (6 - Math.abs(i - j)) / 3) * clamp((24 - rad(i)) / 8, 0, 1));
+  for (let i = 2; i < q.length - 2; i++) if (!lock[i] && rad(i) < 24) { const w = rad(i) < 10 ? 11 : 5; for (let j = i - w; j <= i + w; j++) if (q[j] && !lock[j]) q[j].ex = Math.max(q[j].ex ?? 0, (rad(i) < 10 ? 3 : 1.8) * Math.min(1, (w + 1 - Math.abs(i - j)) / (w > 5 ? 7 : 3)) * clamp((24 - rad(i)) / 8, 0, 1)); }
 }
 // Yol boyu yükseklik profili: DEM'e yakın ama pürüzsüz
 for (const n of nodes) { n.d = dem(n.x, n.z); const rv = riverNear(n.x, n.z); if (rv && rv.d < 30) n.d = Math.max(n.d, rv.y + (rv.w > 3 ? 4.5 : 2) - Math.max(0, rv.d - 8) * .15); n.y = n.d; }

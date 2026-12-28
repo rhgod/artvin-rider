@@ -54,7 +54,7 @@ export function createMapData(meta, bin) {
   for (const r of meta.roads) if (r.kind === 'road') {
     let acc = 0, dist = 0; for (let i = 1; i < r.pts.length; i++) {
       const a = r.pts[i - 1], b = r.pts[i], L = Math.hypot(b[0] - a[0], b[2] - a[2]), ux = (b[0] - a[0]) / L, uz = (b[2] - a[2]) / L, slope = Math.atan2(b[1] - a[1], L), half = r.half + Math.max(a[3] ?? 0, b[3] ?? 0), turn = bend(r.pts, i);
-      const guard = s => !r.wild ? (r.half > 3.5 ? .85 : .4) : ends.some(e => Math.hypot(e[0] - a[0], e[2] - a[2]) < 45) ? 1 : Math.abs(turn) > 1 / 70 && s === -Math.sign(turn) ? .55 : .07;
+      const guard = s => half - r.half > 1 ? 1 : !r.wild ? (r.half > 3.5 ? .85 : .4) : ends.some(e => Math.hypot(e[0] - a[0], e[2] - a[2]) < 45) ? 1 : Math.abs(turn) > 1 / 70 && s === -Math.sign(turn) ? .55 : .07;
       for (; acc < L; acc += 4) {
         const f = acc / L, x = a[0] + ux * acc, z = a[2] + uz * acc, y = a[1] + (b[1] - a[1]) * f; dist += 4;
         for (const s of [-1, 1]) {

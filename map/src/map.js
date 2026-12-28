@@ -83,7 +83,7 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
   }
 
   const { rails, blocks, poles } = data.barriers();
-  scatter('oto korkuluk', Props.createGuardrailGeometry(), rails, 900); scatter('beton bariyer', Props.createBarrierGeometry(), blocks, 900); scatter('aydınlatma', Props.createPoleGeometry(), poles, 900);
+  scatter('oto korkuluk', Props.createGuardrailGeometry(), rails, 650); scatter('beton bariyer', Props.createBarrierGeometry(), blocks, 650); scatter('aydınlatma', Props.createPoleGeometry(), poles, 650);
 
   // --- Kent çevre yolunun taş kaplı istinat duvarları (yamaç kesilen yerde), üstünde boru korkuluk ---
   {
@@ -118,14 +118,14 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
 
   // --- Binalar ve simge yapılar ---
   const put = (o, x, z, ry = 0, dy = 0) => { o.position.set(x, (hit(x, z)?.y ?? 0) + dy, z); o.rotation.y = ry; group.add(o); return o; };
-  { // 1 km'lik bölgeler halinde, uzakta gizlenir
-    const by = new Map(); for (const b of meta.buildings) if (b.k !== 9) { const k = Math.floor(b.p[0][0] / 1000) + ',' + Math.floor(b.p[0][1] / 1000); (by.get(k) ?? by.set(k, []).get(k)).push(b); }
-    for (const [k, l] of by) { const t = buildTown(l), c = new THREE.Box3().setFromObject(t).getCenter(new THREE.Vector3()); t.name = 'binalar ' + k; lod.push({ m: t, near: 0, far: 4200, c }); lod.push({ m: t.getObjectByName('town-detail'), near: 0, far: 1000, c }); group.add(t); }
+  { // 300 m'lik bölgeler halinde, uzakta gizlenir
+    const by = new Map(); for (const b of meta.buildings) if (b.k !== 9) { const k = Math.floor(b.p[0][0] / 300) + ',' + Math.floor(b.p[0][1] / 300); (by.get(k) ?? by.set(k, []).get(k)).push(b); }
+    for (const [k, l] of by) { const t = buildTown(l), c = new THREE.Box3().setFromObject(t).getCenter(new THREE.Vector3()); t.name = 'binalar ' + k; lod.push({ m: t, near: 0, far: 4200, c }); lod.push({ m: t.getObjectByName('town-detail'), near: 0, far: 420, c }); group.add(t); }
   }
   scatter('çit', Props.createWoodFenceGeometry(), meta.fences ?? [], 600, .1); scatter('odun', Props.createWoodpileGeometry(), meta.wood ?? [], 500, .08);
   {
-    const paint = ['#e8e6df', '#b9bdc0', '#8d2f2a', '#2e4a72', '#5b6064', '#c9b98f', '#3f5f49', '#d8d9d6'], l = meta.buildings.filter(b => b.k === 9), cars = l.length && new THREE.InstancedMesh(Props.createCarGeometry(), propMat, l.length);
-    if (cars) { l.forEach((b, i) => { dummy.position.set((b.p[0][0] + b.p[2][0]) / 2, b.lo, (b.p[0][1] + b.p[2][1]) / 2); dummy.rotation.set(-b.rx, b.ry, 0, 'YXZ'); dummy.scale.setScalar(1); dummy.updateMatrix(); cars.setMatrixAt(i, dummy.matrix); cars.setColorAt(i, new THREE.Color(paint[b.c % 8])); }); cars.computeBoundingSphere(); cars.name = 'park etmiş arabalar'; cars.castShadow = true; lod.push({ m: cars, near: 0, far: 1300, c: cars.boundingSphere.center }); group.add(cars); }
+    const paint = ['#e8e6df', '#b9bdc0', '#8d2f2a', '#2e4a72', '#5b6064', '#c9b98f', '#3f5f49', '#d8d9d6'], l = meta.buildings.filter(b => b.k === 9), geo = Props.createCarGeometry(), by = new Map(); for (const b of l) { const k = Math.floor(b.p[0][0] / 200) + ',' + Math.floor(b.p[0][1] / 200); (by.get(k) ?? by.set(k, []).get(k)).push(b); }
+    for (const q of by.values()) { const cars = new THREE.InstancedMesh(geo, propMat, q.length); q.forEach((b, i) => { dummy.position.set((b.p[0][0] + b.p[2][0]) / 2, b.lo, (b.p[0][1] + b.p[2][1]) / 2); dummy.rotation.set(-b.rx, b.ry, 0, 'YXZ'); dummy.scale.setScalar(1); dummy.updateMatrix(); cars.setMatrixAt(i, dummy.matrix); cars.setColorAt(i, new THREE.Color(paint[b.c % 8])); }); cars.computeBoundingSphere(); cars.name = 'park etmiş arabalar'; cars.castShadow = true; lod.push({ m: cars, near: 0, far: 450, c: cars.boundingSphere.center }); group.add(cars); }
   }
   { // Merkezde desenli kaldırım ve bordür
     const p = [], c = [], tone = ['#a8948a', '#b5aa92', '#a39a92'].map(h => new THREE.Color(h)), kerb = new THREE.Color('#c9c7be'), q4 = (a, b, d, e, k) => { for (const v of [a, b, d, a, d, e]) { p.push(...v); c.push(k.r, k.g, k.b); } }, C = meta.landmarks.center;
@@ -157,14 +157,14 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
     /** Her karede çağır: uzaktaki ağaçları gizler. */
     update(cam) { for (const l of lod) { const d = l.c.distanceTo(cam.position); l.m.visible = d >= l.near && d < l.far; } },
   };
-  decorate(map, L); return map;
+  decorate(map, L, scatter, (o, far) => lod.push({ m: o, near: 0, far, c: o.position })); return map;
 }
 
 // Tabelalar ve köy yaşamı
-function decorate(map, L) {
+function decorate(map, L, scatter, hide) {
   const { group, put, routes, hit } = map, main = routes[0].points;
   const nearest = q => main.reduce((m, p, i) => { const d = Math.hypot(p[0] - q[0], p[2] - q[2]); return d < m[1] ? [i, d] : m; }, [0, 1e9]);
-  const sign = (i, lines, kind, dir = 1) => { i = Math.max(1, Math.min(main.length - 2, i)); const a = main[i], b = main[i + dir], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, o = a[3] + 2.1, x = a[0] - (b[2] - a[2]) / l * o, z = a[2] + (b[0] - a[0]) / l * o; put(LM.createSign(lines, { kind }), x, z, Math.atan2(a[0] - b[0], a[2] - b[2])); };
+  const sign = (i, lines, kind, dir = 1) => { i = Math.max(1, Math.min(main.length - 2, i)); const a = main[i], b = main[i + dir], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, o = a[3] + 2.1, x = a[0] - (b[2] - a[2]) / l * o, z = a[2] + (b[0] - a[0]) / l * o; hide(put(LM.createSign(lines, { kind }), x, z, Math.atan2(a[0] - b[0], a[2] - b[2])), 700); };
   // Yalnızca gerçekte görülen levha metinleri (docs/artvin-referans.md, bölüm 3)
   const at = (lat, lon) => nearest([(lon - 42.3569) * 83600, 0, (41.2525 - lat) * 111195])[0];
   sign(at(41.2557, 42.3355), ['↑ Ardahan', '↑ Kars'], 'direction', -1);
@@ -172,7 +172,7 @@ function decorate(map, L) {
   sign(at(41.2691, 42.2815), ['Bahçecik'], 'town');
   sign(at(41.2838, 42.2317) - 6, ['← Artvin', '← Rize', '← Trabzon', 'Meydancık →'], 'direction');
   // Köy levhaları: adlar ve uzaklıklar OSM'den, direğin yeri ayrıma göre hesaplandı
-  for (const s of map.meta.roadSigns ?? []) { const o = s.half + 2.1; put(LM.createSign(s.lines, { kind: s.kind }), s.at[0] - s.dir[1] * o, s.at[2] + s.dir[0] * o, Math.atan2(-s.dir[0], -s.dir[1])); }
+  for (const s of map.meta.roadSigns ?? []) { const o = s.half + 2.1; hide(put(LM.createSign(s.lines, { kind: s.kind }), s.at[0] - s.dir[1] * o, s.at[2] + s.dir[0] * o, Math.atan2(-s.dir[0], -s.dir[1])), 700); }
   // Meydan: birkaç ladin ve yüksek projektör direği (2011 fotoğraflarına göre; bugünkü düzeni doğrulanmadı)
   {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), C = L.center, inB = (x, z, m) => map.meta.buildings.some(b => Math.abs(b.p[0][0] - x) < 60 && b.p.some((p, i) => { const q = b.p[(i + 1) % b.p.length], dx = q[0] - p[0], dz = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - p[0] - dx * t, z - p[1] - dz * t) < m; })), spots = [];
@@ -186,10 +186,11 @@ function decorate(map, L) {
   }
   // Çayırlarda inekler, ot yığınları ve arı kovanları
   const free = (x, z, m) => !map.roads.some(q => q.pts.some(p => Math.abs(p[0] - x) < m && Math.abs(p[2] - z) < m));
-  const hay = Props.createHayGeometry(), hive = Props.createBeehiveGeometry(), mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const hay = Props.createHayGeometry(), hive = Props.createBeehiveGeometry(), hays = [], hives = [], drop = (l, x, z, a = 0) => l.push([x, hit(x, z)?.y ?? 0, z, 1, a]);
   const line = [...main, ...(map.meta.spurs ?? []).flat().map(q => [q[0], 0, q[1]]), ...(map.meta.villages ?? []).flatMap(v => Array(40).fill(v.at))];
   for (let k = 0, cows = 0; k < 2600 && cows < 190; k++) {
     const q = line[Math.floor(hash(k, 1) * line.length)], a = hash(k, 2) * 6.28, r = 16 + hash(k, 3) * 130, x = q[0] + Math.cos(a) * r, z = q[2] + Math.sin(a) * r, g = hit(x, z); if (!g || !['grass', 'meadow', 'field'].includes(g.surface) || Math.abs((hit(x + 4, z)?.y ?? 1e9) - g.y) > 1.8 || Math.abs((hit(x, z + 4)?.y ?? 1e9) - g.y) > 1.8 || !free(x, z, 9)) continue;
-    cows++; const t = k % 5; if (t < 2) put(Props.createCow(), x, z, a); else if (t < 4) { const m = new THREE.Mesh(hay, mat); m.castShadow = true; put(m, x, z, a); } else for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(hive, mat); m.castShadow = true; put(m, x + (i % 3) * 1.3, z + (i > 2 ? 1.5 : 0)); }
+    cows++; const t = k % 5; if (t < 2) hide(put(Props.createCow(), x, z, a), 450); else if (t < 4) drop(hays, x, z, a); else for (let i = 0; i < 6; i++) drop(hives, x + (i % 3) * 1.3, z + (i > 2 ? 1.5 : 0));
   }
+  scatter('ot yığını', hay, hays, 700); scatter('kovan', hive, hives, 450);
 }

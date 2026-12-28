@@ -64,6 +64,7 @@ for (const l of LAKES) { const [x, z] = toXZ(...l.at); for (let r = 60; r < 330;
 // Göller: kıyı OSM'den, su kotu DEM'den
 const lakes = LAKES.map(l => { const c = toXZ(...l.at), w = osm.filter(e => e.type === 'way' && e.tags?.natural === 'water').map(e => e.geometry.slice(0, -1).map(g => toXZ(g.lat, g.lon))).map(p => [Math.min(...p.map(q => hyp(q[0] - c[0], q[1] - c[1]))), p]).sort((a, b) => a[0] - b[0])[0]; if (!w || w[0] > 300) throw new Error('göl yok ' + l.name); const p = w[1], m = [p.reduce((a, q) => a + q[0], 0) / p.length, p.reduce((a, q) => a + q[1], 0) / p.length]; return { name: l.name, p, m, R: Math.max(...p.map(q => hyp(q[0] - m[0], q[1] - m[1]))), y: Math.min(dem(...m), ...p.map(q => dem(...q))) + .4 }; });
 const lakeNear = (x, z, far = 60) => { for (const l of lakes) { if (hyp(x - l.m[0], z - l.m[1]) > l.R + far) continue; let d = 1e9, c = false; for (let i = 0, j = l.p.length - 1; i < l.p.length; j = i++) { const a = l.p[i], b = l.p[j], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); d = Math.min(d, hyp(x - a[0] - dx * t, z - a[1] - dz * t)); if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } if (c || d < far) return { d: c ? -d : d, y: l.y }; } return null; };
+const shore = l => l.y + .6 + .22 * Math.min(l.d, 45) + 1.1 * Math.max(0, l.d - 45); // DEM ağaç tepelerini ölçer; kıyı bu yüzden olduğundan dik görünür, yumuşatılır
 const DG = 100, dgw = Math.ceil((X1 - X0) / DG) + 1, dgrid = new Float32Array(dgw * (Math.ceil((Z1 - Z0) / DG) + 1)).fill(-1);
 const DR = (x, z) => { const i = clamp(Math.round((x - X0) / DG), 0, dgw - 1), j = clamp(Math.round((z - Z0) / DG), 0, dgrid.length / dgw - 1), k = j * dgw + i; if (dgrid[k] < 0) { let d = 1e9; for (const q of RP) d = Math.min(d, hyp(q[0] - X0 - i * DG, q[1] - Z0 - j * DG)); for (const q of SP) d = Math.min(d, DETAIL - SPUR + hyp(q[0] - X0 - i * DG, q[1] - Z0 - j * DG)); dgrid[k] = d; } return dgrid[k]; };
 const tc = toXZ(...TOWN.center), inTownR = (x, z) => hyp(x - tc[0], z - tc[1]) < TOWN.r;
@@ -86,7 +87,7 @@ for (const r of rivers) for (const q of r.q) { q.w = r.w; const k = Math.floor(q
 const riverNear = (x, z) => { let b = null, d = 60; const i = Math.floor(x / RC), j = Math.floor(z / RC); for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) for (const q of rhash.get((i + a) + ',' + (j + c)) ?? []) { const t = hyp(q.x - x, q.z - z) - q.w; if (t < d) d = t, b = q; } return b && { d, y: b.y, w: b.w }; };
 // Kale kayası DEM'de yumuşamış: model kendi kayasını getirir, altındaki arazi alçaltılır
 const KALE = LANDMARKS.castle && (() => { const [x, z] = toXZ(...LANDMARKS.castle); const y = Math.min(...RP.map(q => [hyp(q[0] - x, q[1] - z), dem(...q)]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(q => q[1])) + 20; return { x, z, y }; })();
-function ground(x, z) { const l = lakeNear(x, z, 45); return l ? l.d <= .2 ? l.y - .15 - Math.min(2.6, Math.max(0, -l.d) * .28) : clamp(ground0(x, z), l.y + Math.min(.5, l.d * .12), l.y + .6 + l.d * .8) : ground0(x, z); }
+function ground(x, z) { const l = lakeNear(x, z, 100); return l ? l.d <= .2 ? l.y - .15 - Math.min(2.6, Math.max(0, -l.d) * .28) : clamp(ground0(x, z), l.y + Math.min(.5, l.d * .12), shore(l)) : ground0(x, z); }
 function ground0(x, z) { // DEM + dere yatağı
   let h = dem(x, z); if (KALE) { const d = hyp(x - KALE.x, z - KALE.z); if (d < 90) h = Math.min(h, KALE.y - 5 + 1.1 * Math.max(0, d - 34)); }
   const r = riverNear(x, z); if (!r) return h;
@@ -168,7 +169,7 @@ const flares = [];
 }
 const onLine = (n, q) => { let m = { d: 1e9 }; for (let i = 1; i < q.length; i++) { const a = nodes[q[i - 1]], b = nodes[q[i]], dx = b.x - a.x, dz = b.z - a.z, t = clamp(((n.x - a.x) * dx + (n.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = hyp(n.x - a.x - dx * t, n.z - a.z - dz * t); if (d < m.d) m = { d, y: a.y + (b.y - a.y) * t }; } return m; };
 // Yol boyu yükseklik profili: DEM'e yakın ama pürüzsüz
-for (const n of nodes) { n.d = dem(n.x, n.z); const rv = riverNear(n.x, n.z); if (rv && rv.d < 30) n.d = Math.max(n.d, rv.y + (rv.w > 3 ? 4.5 : 2) - Math.max(0, rv.d - 8) * .15); n.y = n.d; }
+for (const n of nodes) { n.d = dem(n.x, n.z); const lk = lakeNear(n.x, n.z, 100); if (lk) n.d = Math.max(lk.y + 1.2, Math.min(n.d, shore(lk))); const rv = riverNear(n.x, n.z); if (rv && rv.d < 30) n.d = Math.max(n.d, rv.y + (rv.w > 3 ? 4.5 : 2) - Math.max(0, rv.d - 8) * .15); n.y = n.d; }
 for (let it = 0; it < 4000; it++) for (const n of nodes) { let s = 0; for (const k of n.nb) s += nodes[k].y; const K = 70; n.y = (n.w * n.d + K * s) / (n.w + K * n.nb.length); }
 const MAXG = .145;
 for (let it = 0; it < 6000; it++) for (const c of chains) if (c.kind !== 'tunnel') for (let i = 1; i < c.n.length; i++) { const a = nodes[c.n[i - 1]], b = nodes[c.n[i]], m = MAXG * hyp(a.x - b.x, a.z - b.z), d = b.y - a.y; if (Math.abs(d) > m) { const f = (Math.abs(d) - m) / 2 * Math.sign(d); a.y += f; b.y -= f; } }
@@ -297,7 +298,8 @@ for (let t = 0; t < surf.length; t++) {
   else if (pip(shPoly, x * S, z * S)) { let m = null; for (const r of roadsNear(x, z, 12)) if (!m || r.raw < m.raw) m = r; s = hyp(x - tc[0], z - tc[1]) < 620 ? 5 : m?.s.c.surface === 'dirt' ? 3 : 1; }
   else {
     const rv = riverNear(x, z), k = cover(x, z), far = DR(x, z) > DETAIL + 150;
-    if (rv && rv.d < 4 || lakeNear(x, z, 2.5)) s = 7;
+    if (rv && rv.d < 4 || lakeNear(x, z, 2)) s = 7;
+    else if (lakeNear(x, z, 45) && slope < .9) s = k === 10 ? 2 : noise(x, z) > .3 ? 6 : 3;
     else if (slope > (far ? 1.35 : 1.1)) s = 4;
     else if (k === 60) s = slope > .7 ? 4 : 9;
     else if (k === 10) s = 2;

@@ -26,7 +26,7 @@ OSM'de çizilmemiş evler gerçek yerleşim alanlarının içine üretilmiştir 
 
 ## Kaynaklar
 
-© OpenStreetMap contributors (ODbL) · Copernicus DEM GLO-30 © DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, sağlayan: ESA · © ESA WorldCover project 2021 (CC BY 4.0)
+© OpenStreetMap contributors (ODbL) · Microsoft Global ML Building Footprints ve Road Detections (ODbL) · Copernicus DEM GLO-30 © DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, sağlayan: ESA · © ESA WorldCover project 2021 (CC BY 4.0)
 
 ## Tabelalar ve bilinen yerler
 - Dükkân, lokanta, eczane, okul ve kurum adları `tools/places.mjs` içindedir; her satırda kaynağı yazar (`osm`, `bakıldı`, `yaklaşık`). Düzeltmek için satırı değiştirip `npm run map` çalıştırın. `node tools/fetch-poi.mjs` OSM'deki adları yeniden listeler.
@@ -43,6 +43,18 @@ OSM'de çizilmemiş evler gerçek yerleşim alanlarının içine üretilmiştir 
 - `createMapUI({ root, map, notice, teleport, flyTo })` minimapi, M haritasını ve navigasyonu; `createFly({ camera, canvas, map })` uçuş kamerasını verir. Bağlantıları `driving/src/main.js` içindedir.
 - `src/ui/nav.js` yol ağında en hızlı yolu bulur (yol türüne göre hız: `KMH`). `npm test` her köye yol tarifi çıktığını denetler.
 - Haritanın kabartma zemini `public/data/chart.png`, `npm run map` sırasında `tools/chart.mjs` ile üretilir.
+
+## Yavuzköy
+Şavşat'tan Ardahan yönüne D010 boyunca 9,2 km eklendi (`routes[1]`, kimliği `yavuzkoy`). Yavuzköy ayrıntılıdır: Balcılar, Sırt, Topçular, Düz, Ramadangil, Taşbaşı ve Camiköy mahalleleri.
+- **Gerçek:** ana yolun güzergâhı (OSM), arazi, orman ve çayır yerleri, evlerin yeri ve taban ölçüsü (Microsoft bina tabanları), köy içi yolların güzergâhı (Microsoft yol verisi, 15 km), mahalle yerleri, yüksek gerilim hattının güzergâhı.
+- **Tahmin:** evlerin kat sayısı, rengi ve malzemesi, köy içi yolların kaplaması ve genişliği, cami biçimi, verici direkleri, ahşap bungalovlar, ağaçların tek tek yeri, levha direğinin yeri.
+- Bina tabanları artık bütün köylerde ve ilçede kullanılır. `node tools/fetch-houses.mjs` indirir. `data-src/lanes.json` Road Detections "Western Asia" dosyasından (775 MB) kesildi; `tools/lanes.mjs` bunu OSM yollarına bağlar.
+
+## Kalanlar
+1. **Karagöl** (Şavşat, 41.3090, 42.4841): Veliköy ve Meşeli üzerinden ya da Kocabey'den. OSM son bölümü asfalt gösteriyor. Göl çevresinde yürüyüş yolu, konukevi, sandallar, ladin ormanı.
+2. **Balık Gölü** (41.3651, 42.5043, yaklaşık 2000 m; OSM su alanı way 288480017): Veliköy, Pınarlı, Demirkapı üzerinden. Son bölüm bozuk toprak yol, Pınarlı'da beton yol ve kütük evler. İkisi için `BBOX` kuzeye 41.39'a, doğuya 42.54'e büyür; veri o boyutta tek parça yüklenmemeli, bölgelere ayrılmalı.
+3. Yavuzköy'de yalak, tel çit, ot biçilmiş teraslar ve kafes aydınlatma direkleri.
+4. Zayıf telefonda ölçüm; Meydancık ayrımından Artvin merkeze yol (66 km).
 
 ## Yol türleri
 `asphalt`, `town` (beton, parke), `broken` (bozuk asfalt), `gravel`, `dirt`. `roads[].src` kaynağını söyler:

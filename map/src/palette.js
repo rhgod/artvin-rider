@@ -47,5 +47,5 @@ export const PALETTE = {
   poplar: ['#4f7436', '#658c43', '#7ea354'],
   awnings: ['#b0392f', '#2f6a9a', '#3d7a4b', '#d0a03a'],
   glass: ['#2f3d44', '#4a5b63'],
-  roadLine: '#e9e6da', barrier: '#b9bab4',
+  roadLine: '#e9e6da', roadGold: '#d9b23c', barrier: '#b9bab4',
 };

@@ -245,7 +245,7 @@ export function createStoneBridge(span = 14) {
 }
 
 // ---------- Road signs ----------
-const SIGN = { town: '#0b3f9e', direction: '#0b3f9e', route: '#0b3f9e', altitude: '#0b3f9e', brown: '#6b3a1c' };
+const SIGN = { town: '#0b3f9e', direction: '#0b3f9e', route: '#0b3f9e', altitude: '#0b3f9e', mahalle: '#f4f4ef', brown: '#6b3a1c' };
 const FONT = 'Bahnschrift, "DIN Alternate", "Arial Narrow", Arial, sans-serif', PX = 200;
 const rounded = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 function arrow(g, x, y, s, dir) { // dir: left | right | up
@@ -274,13 +274,13 @@ export function createSign(lines, { kind = 'town', symbol } = {}) {
     const z = -.012, top = y0 + h, t = [V(-tw * .46, top - th * .97, z), V(tw * .46, top - th * .97, z), V(0, top - th * .06, z)]; b.tri(t[2], t[1], t[0], BACK); if (ph) b.box(0, y0 + ph / 2, -.02, w - .04, ph - .03, .02, BACK);
     b.turn(0, -.06, [[-.6, .035], [y0 + h - .12, .035]], 6, POST);
   } else {
-    const bg = SIGN[kind] ?? SIGN.town; let rows;
+    const bg = SIGN[kind] ?? SIGN.town, ink = kind === 'mahalle' ? '#15171a' : '#f7f7f2'; let rows; if (kind === 'mahalle') kind = 'direction';
     if (kind === 'direction') rows = lines.map(q => { if (typeof q === 'object') return { ...q, text: String(q.text), km: q.km === undefined ? '' : String(q.km) }; const m = String(q).match(/^\s*([←→↑])?\s*(.*?)\s*(\d+)?\s*(?:km)?\s*([←→↑])?\s*$/i), a = m[1] ?? m[4]; return { text: m[2], km: m[3] ?? '', arrow: { '←': 'left', '→': 'right', '↑': 'up' }[a] }; });
     else rows = lines.map(q => ({ text: String(q) }));
     const size = kind === 'direction' ? .27 : kind === 'route' ? .3 : .36, sz = i => kind !== 'direction' && i ? size * .62 : size, pad = kind === 'route' ? .14 : .2, any = rows.some(q => q.arrow), aw = any ? size * 1.5 : 0, kw = Math.max(0, ...rows.map(q => q.km ? meas(q.km, size) + .3 : 0));
     w = Math.max(kind === 'route' ? .9 : 1.3, ...rows.map((q, i) => meas(q.text, sz(i)))) + (kind === 'direction' ? aw + kw : 0) + pad * 2; const rh = rows.map((_, i) => sz(i) * 1.42); h = rh.reduce((x, y) => x + y, 0) + pad * (kind === 'route' ? 1 : 1.3); y0 = Math.max(1.05, 2.25 - h);
     draw = () => {
-      const W = w * PX, H = h * PX; g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = '#f7f7f2'; g.lineWidth = 6; rounded(g, 9, 9, W - 18, H - 18, 16); g.stroke(); g.fillStyle = '#f7f7f2'; g.textBaseline = 'middle'; let y = (h - rh.reduce((p, q) => p + q, 0)) / 2;
+      const W = w * PX, H = h * PX; g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = ink; g.lineWidth = 6; rounded(g, 9, 9, W - 18, H - 18, 16); g.stroke(); g.fillStyle = ink; g.textBaseline = 'middle'; let y = (h - rh.reduce((p, q) => p + q, 0)) / 2;
       rows.forEach((q, i) => { const c = (y + rh[i] / 2) * PX; if (q.box) { g.fillStyle = SIGN.brown; g.fillRect((pad * .55) * PX, c - rh[i] * .46 * PX, W - pad * 1.1 * PX, rh[i] * .92 * PX); g.fillStyle = '#f7f7f2'; } g.font = font(sz(i)); if (kind === 'direction') { const right = q.arrow === 'right'; if (q.arrow) arrow(g, right ? W - (pad + size * .5) * PX : (pad + size * .5) * PX, c, size * PX, q.arrow); const l = pad + (any && !right ? aw : 0); g.textAlign = 'left'; g.fillText(q.text, l * PX, c + 4); if (q.km) { g.textAlign = 'right'; g.fillText(q.km, W - (pad + (right ? aw : 0)) * PX, c + 4); } } else { g.textAlign = 'center'; g.fillText(q.text, W / 2, c + 4); } y += rh[i]; });
     };
     b.box(0, y0 + h / 2, -.025, w, h, .04, BACK);

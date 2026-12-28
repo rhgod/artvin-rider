@@ -1,11 +1,12 @@
 // OSM, yükseklik ve arazi örtüsü verisini indirir (data-src/). Harita alanı değişirse tekrar çalıştır.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { BBOX } from './config.mjs';
+import { BBOX, VILLAGE } from './config.mjs';
 const out = new URL('../data-src/', import.meta.url);
 const [s, w, n, e] = BBOX, b = `(${s},${w},${n},${e})`;
 const q = `[out:json][timeout:120];(
 way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential)(_link)?$"]${b};
+way["highway"="track"](around:${VILLAGE.r},${VILLAGE.center});way["power"="line"]${b};
 way["building"]${b};way["natural"]${b};way["landuse"]${b};way["waterway"]${b};
 nwr["historic"]${b};nwr["amenity"="place_of_worship"]${b};node["place"]${b};
 relation["natural"="water"]${b};);out body geom;`;

@@ -48,14 +48,14 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
 
   // --- Yol çizgileri ---
   {
-    const p = [], quad = (a, b, off, w) => { const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, q = (s, o) => { const x = s[0] + nx * o, z = s[2] + nz * o; return [x, (hit(x, z)?.y ?? s[1]) + .05, z]; }; const [A, B, C, D] = [q(a, off - w), q(a, off + w), q(b, off + w), q(b, off - w)]; if (Math.max(...[A, B, C, D].map(v => Math.abs(v[1] - a[1]))) > 2) return; p.push(...A, ...B, ...C, ...A, ...C, ...D); };
+    const white = [], gold = []; let p; const quad = (a, b, off, w) => { const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, q = (s, o) => { const x = s[0] + nx * o, z = s[2] + nz * o; return [x, (hit(x, z)?.y ?? s[1]) + .05, z]; }; const [A, B, C, D] = [q(a, off - w), q(a, off + w), q(b, off + w), q(b, off - w)]; if (Math.max(...[A, B, C, D].map(v => Math.abs(v[1] - a[1]))) > 2) return; p.push(...A, ...B, ...C, ...A, ...C, ...D); };
     for (const r of meta.roads) if (r.kind === 'road' && r.surface === 'asphalt' && r.half > 3) for (let i = 1; i < r.pts.length; i++) {
-      const a = r.pts[i - 1], b = r.pts[i]; if (i < 3 || i > r.pts.length - 3) continue; // kavşakları boş bırak
+      p = r.gold ? gold : white; const a = r.pts[i - 1], b = r.pts[i]; if (i < 3 || i > r.pts.length - 3) continue; // kavşakları boş bırak
       if (i % 2) quad(a, [(a[0] * .4 + b[0] * .6), 0, (a[2] * .4 + b[2] * .6)], 0, .07);
       const w = r.half + Math.min(a[3] ?? 0, b[3] ?? 0); if (r.half > 3.5 && Math.abs((a[3] ?? 0) - (b[3] ?? 0)) < .7) { quad(a, b, w - .3, .07); quad(a, b, -w + .3, .07); }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: PALETTE.roadLine, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.name = 'yol çizgileri'; m.receiveShadow = true; group.add(m);
+    for (const [p, color] of [[white, PALETTE.roadLine], [gold, PALETTE.roadGold]]) if (p.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.name = 'yol çizgileri'; m.receiveShadow = true; group.add(m); }
   }
 
   // --- Örneklenmiş nesneler (parça parça, uzakta gizlenir) ---

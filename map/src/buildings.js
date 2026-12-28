@@ -136,7 +136,7 @@ function addVillageHouse(walls, detail, roofs, r, b, rnd) {
   const w = frame(r), U = r.hu, V = r.hv, y1 = b.hi, tall = b.hi - b.lo;
   const depth = V > 2.6 ? 1.35 : 0, VB = V - depth; // balcony taken out of the footprint
   const floors = tall > 7.2 ? 2 : 1, y0 = Math.max(b.lo + 0.4, y1 - floors * 2.7);
-  const set = rnd(6) < 0.75 ? P.timber : P.weathered, [t0, t1, t2] = set.map((h) => tint(h));
+  const set = b.w ? P.logs : rnd(6) < 0.75 ? P.timber : P.weathered, [t0, t1, t2] = set.map((h) => tint(h));
   const stone = tint(P.stone[Math.floor(rnd(7) * 3)]), glass = tint(P.glass[0]), frameCol = tint(rnd(8) < 0.4 ? '#d9dbd3' : P.timber[0]);
   // sides seen from outside: [left corner, right corner]
   const sides = [[[-U, VB], [U, VB]], [[U, VB], [U, -V]], [[U, -V], [-U, -V]], [[-U, -V], [-U, VB]]];
@@ -206,8 +206,18 @@ function addBuilding(walls, detail, roofs, b, id, blocked) {
   if (p.length < 3) return;
   const rnd = (k) => hash(id * 7.31 + k), house = b.k === 2, r = minRect(p);
   if (b.k === 3) return addVillageHouse(walls, detail, roofs, r, b, rnd);
+  if (b.k === 4) { // uzun ahır / depo: sıvalı alt, sac üst, alçak çatı
+    const w = frame(r), U = r.hu, V = r.hv, tin = [tint(P.roofs[0], 0.92), tint(P.roofs[1])], base = tint(rnd(6) < 0.5 ? P.facades[4] : P.facades[0]), dark = tint(P.glass[0]), s = [[[-U, V], [U, V]], [[U, V], [U, -V]], [[U, -V], [-U, -V]], [[-U, -V], [-U, V]]];
+    s.forEach(([a, c], i) => {
+      const L = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.max(2, Math.round(L / 1.2)), at = (t, y, o = 0) => w(a[0] + (c[0] - a[0]) * t - (c[1] - a[1]) / L * o, y, a[1] + (c[1] - a[1]) * t + (c[0] - a[0]) / L * o), mid = b.hi - 1.3;
+      walls.quad(at(0, b.lo), at(1, b.lo), at(1, mid), at(0, mid), base);
+      for (let k = 0; k < n; k++) walls.quad(at(k / n, mid), at((k + 1) / n, mid), at((k + 1) / n, b.hi), at(k / n, b.hi), tin[k % 2]);
+      if (i % 2 === 0) for (let k = 0; k < Math.floor(L / 4); k++) { const t = (k + 0.5) / Math.floor(L / 4), e = 0.6 / L; detail.quad(at(t - e, mid - 0.9, 0.06), at(t + e, mid - 0.9, 0.06), at(t + e, mid - 0.15, 0.06), at(t - e, mid - 0.15, 0.06), dark); }
+    });
+    gableRoof(roofs, r, b.hi, 0.5, 0.26, rnd(1) < 0.6 ? 0 : 3, rnd, tin[1]); return;
+  }
   const cement = tint(P.facades[0]);
-  const wall = rnd(20) < 0.14 ? cement : rnd(25) < 0.16 ? tint(P.bright[Math.floor(rnd(27) * 4)]) : tint(P.facades[b.c % P.facades.length]), low = wall.clone().multiplyScalar(0.88);
+  const wall = rnd(20) < 0.14 ? cement : !b.v && rnd(25) < 0.16 ? tint(P.bright[Math.floor(rnd(27) * 4)]) : tint(P.facades[b.c % P.facades.length]), low = wall.clone().multiplyScalar(0.88);
   const concrete = tint(P.barrier, 0.7), glass = P.glass.map((h) => tint(h));
   const band = rnd(28) < 0.55 ? tint(P.bands[Math.floor(rnd(29) * 4)]) : wall.clone().lerp(tint(P.facades[2]), 0.5), brick = rnd(26) < 0.25 ? tint(P.facades[6]) : null, wood = tint(P.timber[0]), sill = tint('#eceae3');
   const rows = Math.max(1, b.g !== undefined ? Math.round((b.hi - b.g) / STOREY) : Math.floor((b.hi - b.lo - 0.6) / STOREY)), ySplit = b.hi - rows * STOREY;

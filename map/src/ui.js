@@ -97,7 +97,7 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
   const btn = (text, fn, cls) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', () => { b.blur(); fn(); }); return b; };
   const view = { x: 0, z: 0, k: .1 };
   tools.append(btn('Konumum', () => { view.x = car.x; view.z = car.z; view.k = Math.max(view.k, .35); dirty = true; }), btn('Tüm harita', () => { whole(); }), btn('Kapat (M)', () => toggle()));
-  side.append(el('h2', '', 'Harita'), find, list, info, key); viewBox.append(cv, tools, el('div', 'ar-credit', '© OpenStreetMap contributors · Copernicus DEM · ESA WorldCover')); box.append(side, viewBox); root.append(box);
+  side.append(el('h2', '', 'Harita'), find, list, info, key); viewBox.append(cv, tools, el('div', 'ar-credit', '© OpenStreetMap contributors · Microsoft (ODbL) · Copernicus DEM · ESA WorldCover')); box.append(side, viewBox); root.append(box);
   let picked = null, open = false;
   const fold = s => s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
   function fill() {

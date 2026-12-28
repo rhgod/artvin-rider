@@ -245,10 +245,10 @@ for (const set of [roadPoly, shPoly]) for (const p of set) {
 const edgePts = pts.length;
 for (const c of chains) if (c.kind === 'road') c.n.forEach((k, i) => { if (c.route || i % 2 === 0) add(nodes[k].x, nodes[k].z); if (c.route && i && i < c.n.length - 1) { const a = nodes[c.n[i - 1]], b = nodes[c.n[i + 1]], l = hyp(b.x - a.x, b.z - a.z) || 1; for (const o of [-.6, .6]) add(nodes[k].x - (b.z - a.z) / l * c.half * o, nodes[k].z + (b.x - a.x) / l * c.half * o); } });
 const W = X1 - X0, H = Z1 - Z0;
-const bandOf = (d, D) => D > 3200 ? 170 : D > DETAIL ? 80 : d < 14 ? 7 : d < 45 ? 11 : d < FAR ? 18 : 34;
-for (const s of [7, 11, 18, 34, 80, 170]) for (let x = X0 + s / 2; x < X1; x += s) for (let z = Z0 + s / 2; z < Z1; z += s) {
+const bandOf = (d, D) => D > 3400 ? 120 : D > DETAIL ? 58 : d < 14 ? 7 : d < 45 ? 11 : d < FAR ? 18 : 34;
+for (const s of [7, 11, 18, 34, 58, 120]) for (let x = X0 + s / 2; x < X1; x += s) for (let z = Z0 + s / 2; z < Z1; z += s) {
   const px = x + (rnd() - .5) * s * .6, pz = z + (rnd() - .5) * s * .6; if (!inside(px, pz, 5)) continue;
-  const D = DR(px, pz); if (D > DETAIL + 100 && s < 80 || D < DETAIL - 100 && s > 34) continue;
+  const D = DR(px, pz); if (D > DETAIL + 100 && s < 58 || D < DETAIL - 100 && s > 34) continue;
   let d = 1e9; for (const r of roadsNear(px, pz)) if (r.raw < d) d = r.raw;
   const rv = D < DETAIL ? riverNear(px, pz) : null; if (rv && rv.d < 5) continue;
   if (d > SH + 2 && bandOf(d, D) === s) add(px, pz);

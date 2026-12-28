@@ -49,3 +49,6 @@ OSM'de çizilmemiş evler gerçek yerleşim alanlarının içine üretilmiştir 
 - `osm`: OpenStreetMap'te yazılı gerçek kayıt.
 - `class`: kaydı olmayan ana yol, asfalt sayılır.
 - `rule`: kaydı olmayan yan yol. Ana yoldan 350 m sonra bozuk asfalt, 1,3 km sonra çakıl, 3 km sonra toprak olur; daha kötü bir kayıtlı yoldan sonra iyileşmez.
+
+## Yol kenarı
+`src/roadside.js` çalı, ot, çiçek, elektrik hattı, dere kayası ve bulutları ekler. Hattın varlığı sokak görüntülerinden bilinir; direk ve bitki yerleri tahmindir. `map.quality` (0,4 ile 1 arası) kare süresine göre görüş mesafesini ayarlar.

@@ -7,6 +7,7 @@ import * as Props from './props.js';
 import { buildTown } from './buildings.js';
 import * as LM from './landmarks.js';
 import { createShopSigns } from './shop-signs.js';
+import { addRoadside } from './roadside.js';
 
 const CH = 500, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -59,10 +60,10 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
 
   // --- Örneklenmiş nesneler (parça parça, uzakta gizlenir) ---
   const lod = [], dummy = new THREE.Object3D(), propMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  function scatter(name, geo, items, far, tint = 0, near = 0) {
-    const by = new Map(); for (const it of items) { const k = Math.floor((it[0] - X0) / CH) + ',' + Math.floor((it[2] - Z0) / CH); (by.get(k) ?? by.set(k, []).get(k)).push(it); }
+  function scatter(name, geo, items, far, tint = 0, near = 0, cs = CH, shadow = true) {
+    const by = new Map(); for (const it of items) { const k = Math.floor((it[0] - X0) / cs) + ',' + Math.floor((it[2] - Z0) / cs); (by.get(k) ?? by.set(k, []).get(k)).push(it); }
     for (const [, l] of by) {
-      const m = new THREE.InstancedMesh(geo, propMat, l.length); m.name = name; m.castShadow = true;
+      const m = new THREE.InstancedMesh(geo, propMat, l.length); m.name = name; m.castShadow = shadow;
       l.forEach(([x, y, z, s = 1, ry = 0, rz = 0], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, ry, rz, 'YXZ'); dummy.scale.setScalar(s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); if (tint) { const v = 1 - tint + 2 * tint * hash(x, z); m.setColorAt(i, new THREE.Color(v, v, v)); } });
       m.computeBoundingSphere(); lod.push({ m, near, far, c: m.boundingSphere.center }); group.add(m);
     }
@@ -166,13 +167,21 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
   for (const r of meta.roads) {
     if (r.kind === 'bridge') { const lo = Math.min(...r.pts.map(p => hit(p[0], p[2])?.y ?? 0)); const b = LM.createBridge(r.pts, r.half, { pierBottom: lo - 3 }); b.name = 'köprü'; group.add(b); }
   }
+  const pace = { last: 0, sum: 0, n: 0 }, roadside = addRoadside({ meta, group, hit, scatter, lod });
   const map = {
+    roadside,
     group, meta, base, routes: meta.routes, roads: meta.roads, groundAt, heightAt, put, hit,
     colliders: data.colliders, track: id => createTrack(data, id),
     /** Rota başlangıcı: konum + bakış açısı (rotation.y, ileri = +Z). */
     spawn(id = 'savsat') { const p = meta.routes.find(r => r.id === id).points, a = p[4], b = p[7]; return { position: [a[0], a[1] + .6, a[2]], heading: Math.atan2(b[0] - a[0], b[2] - a[2]) }; },
     /** Her karede çağır: uzaktaki ağaçları gizler. */
-    update(cam) { for (const l of lod) { const d = l.c.distanceTo(cam.position); l.m.visible = d >= l.near && d < l.far; } },
+    update(cam) {
+      // Zayıf bilgisayarda görüş mesafesi kendiliğinden kısalır, hızlanınca geri açılır
+      const now = performance.now(), dt = now - pace.last; pace.last = now;
+      if (dt < 250) { pace.sum += dt; if (++pace.n === 60) { const ms = pace.sum / 60; pace.sum = pace.n = 0; map.quality = clamp(map.quality + (ms > 26 ? -.12 : ms < 18.5 ? .04 : 0), .4, 1); } }
+      const k = map.quality; for (const l of lod) { const d = l.c.distanceTo(cam.position); l.m.visible = d >= l.near * k && d < l.far * k; }
+    },
+    quality: 1,
   };
   decorate(map, L, scatter, (o, far) => lod.push({ m: o, near: 0, far, c: o.position })); return map;
 }

@@ -15,10 +15,12 @@ export function createFly({ camera, canvas, map, root = document.body }) {
   let on = false, yaw = 0, pitch = 0, speed = 70, saved = null, drag = null;
   const [x0, z0, x1, z1] = map.meta.bounds;
   addEventListener('keydown', e => { if (!on || e.ctrlKey || e.metaKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; if (MOVE[e.code]) { keys.add(MOVE[e.code]); e.preventDefault(); } });
-  addEventListener('keyup', e => keys.delete(MOVE[e.code])); addEventListener('blur', () => keys.clear());
+  // Yakalama aşaması: açık pencere olayı durdursa da tuşun kalktığı görülür. Mac, Cmd basılıyken kalkan tuşu bildirmez.
+  addEventListener('keyup', e => { keys.delete(MOVE[e.code]); if (!e.shiftKey) keys.delete('fast'); if (/^(Meta|OS)/.test(e.code)) keys.clear(); }, true);
+  for (const n of ['blur', 'contextmenu']) addEventListener(n, () => { keys.clear(); drag = null; }); document.addEventListener('visibilitychange', () => keys.clear());
   const turn = (dx, dy, k) => { yaw -= dx * k; pitch = clamp(pitch - dy * k, -1.5, 1.3); };
   canvas.addEventListener('pointerdown', e => { if (!on) return; canvas.setPointerCapture?.(e.pointerId); if (e.pointerType === 'mouse') drag = [e.clientX, e.clientY]; else touch.set(e.pointerId, { x: e.clientX, y: e.clientY, dx: 0, dy: 0, move: e.clientX < innerWidth / 2 }); });
-  canvas.addEventListener('pointermove', e => { if (!on) return; if (drag && e.pointerType === 'mouse') { turn(e.clientX - drag[0], e.clientY - drag[1], .0036); drag = [e.clientX, e.clientY]; } const t = touch.get(e.pointerId); if (t) { if (t.move) { t.dx = e.clientX - t.x; t.dy = e.clientY - t.y; } else { turn(e.clientX - t.x, e.clientY - t.y, .006); t.x = e.clientX; t.y = e.clientY; } } });
+  canvas.addEventListener('pointermove', e => { if (!on) return; if (drag && !e.buttons) drag = null; if (drag && e.pointerType === 'mouse') { turn(e.clientX - drag[0], e.clientY - drag[1], .0036); drag = [e.clientX, e.clientY]; } const t = touch.get(e.pointerId); if (t) { if (t.move) { t.dx = e.clientX - t.x; t.dy = e.clientY - t.y; } else { turn(e.clientX - t.x, e.clientY - t.y, .006); t.x = e.clientX; t.y = e.clientY; } } });
   for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => { drag = null; touch.delete(e.pointerId); });
   canvas.addEventListener('wheel', e => { if (!on) return; e.preventDefault(); speed = clamp(speed * Math.exp(-e.deltaY * .0012), 8, 600); }, { passive: false });
 

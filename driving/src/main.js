@@ -64,7 +64,8 @@ async function boot() {
     if (act === 'map') { screen.close(); ui?.toggle(); } // YouTube penceresinin üstüne bir şey çizilmemeli
     if (act === 'fly' && fly) setFly(!flying);
     if (act === 'foot' && !flying && !ui?.open) toggleFoot();
-    if (act === 'reset' && sim.state !== 'finished') { if (foot.on) foot.toCar(); else sim.respawn(true); }
+    if (act === 'jump' && !flying && !ui?.open) foot.jump();
+    if (act === 'reset' && sim.state !== 'finished' && !foot.moving) { if (foot.on) foot.toCar(); else sim.respawn(true); }
     if (act === 'camera') notice(foot.on ? foot.zoom() : chase.next(), 1);
   });
   // Sürücü gözünde orta ekran: tıklayınca (ya da K) kamera yaklaşır, gerçek ekran tam üstüne oturur.
@@ -84,8 +85,13 @@ async function boot() {
     document.body.classList.toggle('at-screen', near);
   }
   // Arabadan inip yürüme: foot/
-  const foot = createOnFoot({ RAPIER, sim, track, view, world: map.world, sound, notice, canvas: $('game'), waterLevel: map.waterLevel, allowed: () => playing && !resting && !flying && !ui?.open && !feedback.open, act: () => toggleFoot() });
-  function toggleFoot() { if (!foot.toggle()) return; if (!foot.on) chase.snap(); toggleLabel(); }
+  const foot = createOnFoot({ RAPIER, sim, track, view, world: map.world, sound, notice, canvas: $('game'), waterLevel: map.waterLevel, allowed: () => playing && !resting && !flying && !ui?.open && !feedback.open, act: () => toggleFoot(),
+    seated: () => { read.release(); chase.snap(); glide.from(view.camera); toggleLabel(); } });
+  function toggleFoot() { if (!foot.toggle()) return; read.release(); toggleLabel(); }
+  // Arabaya binince kamera yayadan araca yumuşak geçer
+  const glide = { t: 1, p: new Vector3(), q: new Quaternion(), from(c) { this.t = 0; this.p.copy(c.position); this.q.copy(c.quaternion); }, apply(c, dt) {
+    if (this.t >= 1) return; this.t = Math.min(1, this.t + dt / 0.55); const k = 1 - this.t * this.t * (3 - 2 * this.t); c.position.lerp(this.p, k); c.quaternion.slerp(this.q, k);
+  } };
   function toggleLabel() { document.querySelector('#buttons [data-act=reset]').textContent = foot.on ? 'Arabaya dön' : 'Yola dön'; }
   // Geri bildirim: feedback/. Konum, o an izlenen şeyindir: araba, karakter ya da uçuş kamerası
   const feedback = createFeedback({ canvas: $('game'), notice, where: () => {
@@ -106,11 +112,13 @@ async function boot() {
   const canvas = $('game'), looking = () => inside && !ui?.open;
   canvas.addEventListener('pointerdown', (e) => { if (!looking() || e.button) return; canvas.setPointerCapture?.(e.pointerId); head.down(e.pointerId, e.clientX, e.clientY); });
   canvas.addEventListener('pointermove', (e) => {
+    if (head.held && e.pointerType === 'mouse' && !e.buttons) head.cancel(); // düğmenin kalktığı haberi kaybolmuş
     if (head.held) head.move(e.pointerId, e.clientX, e.clientY, near);
     canvas.style.cursor = !looking() ? '' : head.held ? 'grabbing' : !near && cockpit.hitsScreen(e.clientX, e.clientY) ? 'pointer' : '';
   });
   canvas.addEventListener('pointerup', (e) => { if (!head.up(e.pointerId) || !looking()) return; if (near) leaveScreen(); else if (cockpit.hitsScreen(e.clientX, e.clientY)) { audio.toggle(false); near = true; } });
   canvas.addEventListener('pointercancel', () => head.cancel());
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // sağ tık menüsü açıkken tuşların kalktığı görülmez
   addEventListener('keydown', (e) => { if (e.code === 'Escape' && near) leaveScreen(); }, true);
   function setFly(on) {
     flying = on;
@@ -160,7 +168,7 @@ async function boot() {
 
   // Fizik sabit adımla ilerler, görüntü iki adım arasını yumuşatır.
   const a = { p: new Vector3(), q: new Quaternion() }, b = { p: new Vector3(), q: new Quaternion() };
-  const pos = new Vector3(), quat = new Quaternion(), idle = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
+  const pos = new Vector3(), quat = new Quaternion(), idle = { throttle: 0, brake: 0, steer: 0, handbrake: 0, run: false };
   let jammed = 0, last = performance.now(), acc = 0, falls = 0, puff = 0;
 
   function frame(now) {
@@ -203,11 +211,11 @@ async function boot() {
     if (view.camera.view?.enabled && !showing) view.camera.clearViewOffset();
     foot.frame(dt, acc / DT, { menu: showing, playing });
     if (showing) { chase.showcase(dt, foot.focus ?? pos, foot.on ? foot.yaw : Math.atan2(v.forward.x, v.forward.z)); foot.snap(); }
-    else if (inside) { const r = screen.radio?.state; cockpit.setScreen(r?.playing ? r.song.title : ''); head.update(dt, v.speed); cockpit.update(dt, v, v.steer, pos, quat, view.camera, head, dive); chase.snap();
+    else if (inside) { const r = screen.radio?.state; cockpit.setScreen(r?.playing ? r.song.title : ''); head.update(dt, v.speed); cockpit.update(dt, v, v.steer, pos, quat, view.camera, head, dive); chase.snap(); glide.t = 1;
       if (near && dive === 1) { if (!docked) { docked = true; screen.open(); panel.classList.add('at-dash'); } placeScreen(); } }
     else if (flying) { if (!feedback.open) fly.update(dt); }
     else if (foot.on) foot.camera(dt);
-    else chase.update(dt, pos, quat, v.body.linvel(), sim.falling > 0, sim.index);
+    else { chase.update(dt, pos, quat, v.body.linvel(), sim.falling > 0, sim.index); glide.apply(view.camera, dt); }
     const lit = flying ? view.camera.position : foot.on ? foot.pos : pos;
     view.sun.target.position.copy(lit); view.sun.position.copy(lit).add({ x: -70, y: 110, z: -60 });
     sound.update(dt, v, playing && !paused, inside, foot.on);

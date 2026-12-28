@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>Hareket denemesi</title><style>body{margin:0;background:#b9d3d6}canvas{display:block}</style>
+<script type="module">
+// Bir hareketi film şeridi gibi gösterir. Satır başına 10 kare: ?hiz=2.1 (yandan ve arkadan), ?zipla, ?yuz, ?bin, ?don (dönerken), ?egim=0.3
+import * as THREE from 'three'; import { createPerson } from '../src/foot/person.js';
+const q = new URLSearchParams(location.search), W = innerWidth, H = innerHeight, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(W, H); document.body.append(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color('#a9c8da'); s.add(new THREE.HemisphereLight('#e3f1f5', '#5b6b4a', 1.9)); const sun = new THREE.DirectionalLight('#ffe9c2', 2.6); sun.position.set(-3, 5, 4); s.add(sun);
+const N = 10, gap = 1.25, speed = Number(q.get('hiz') ?? 2.1), rows = [Math.PI / 2, Math.PI - 0.35], cycle = Number(q.get('sure') ?? 0.75), slope = Number(q.get('egim') ?? 0);
+const c = new THREE.OrthographicCamera(-N * gap / 2, N * gap / 2, 0, 0, 0.1, 50), tall = N * gap * H / W; c.top = tall / 2; c.bottom = -tall / 2; c.updateProjectionMatrix(); c.position.set(0, 0, 10); s.add(c);
+rows.forEach((yaw, row) => { const base = row ? -2.15 : 0.2;
+  for (let i = 0; i < N; i++) {
+    const p = createPerson('tisort'), x = (i - (N - 1) / 2) * gap; p.group.position.set(x, base, 0); p.group.rotation.y = yaw; s.add(p.group);
+    const line = new THREE.Mesh(new THREE.BoxGeometry(gap * 0.96, 0.02, 0.01)); line.material = new THREE.MeshBasicMaterial({ color: q.has('yuz') ? '#2a6fb0' : '#4a6a3a' }); line.position.set(x, base - 0.01 + (q.has('yuz') ? 1.25 : 0), -2); if (!row) line.rotation.z = Math.atan(slope); s.add(line);
+    const end = 1.6 + (i / N) * cycle;
+    for (let t = 0; t < end; t += 1 / 120) {
+      const st = { speed, grounded: true, swimming: q.has('yuz'), slope, vy: 0 };
+      if (q.has('zipla')) { const a = t - 1.5; st.speed = speed; if (a > 0 && a < 0.743) { st.grounded = false; st.vy = 5.2 - 14 * a; p.group.position.y = base + 5.2 * a - 7 * a * a; } else p.group.position.y = base; }
+      if (q.has('bin')) { st.speed = 0; st.sit = Math.min(1, Math.max(0, (t - 1.6) / cycle)); }
+      if (q.has('don')) p.group.rotation.y = yaw + (t - end) * 2.5;
+      p.update(1 / 120, st);
+    } } });
+r.render(s, c); document.title = 'hazır';
+</script>

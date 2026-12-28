@@ -151,7 +151,9 @@ export class Simulation {
     }
 
     // Ters dönüp ya da yoldan inip kaldıysa yola geri koy
-    const helpless = v.up.y < 0.35 || (!onRoad && !onRoute(near) && Math.abs(v.speed) < 1);
+    // Yol kıyısında kendi isteğiyle duran (inip yürüyecek) sürücü geri alınmaz; gaza ya da frene basıp gidemeyen alınır.
+    const trying = input.throttle > 0.1 || input.brake > 0.1;
+    const helpless = v.up.y < 0.35 || (trying && !onRoad && !onRoute(near) && Math.abs(v.speed) < 1);
     this.stuck = helpless ? this.stuck + DT : 0;
     if (this.stuck > 2.2) return this.respawn();
 

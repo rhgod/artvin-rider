@@ -100,3 +100,17 @@ test('gerçek harita', { skip: !existsSync(file('public/data/map.json')) && 'har
     w.enter(); assert.ok(up < 0.5, `yukarı ${up}`);
   });
 });
+
+test('yol dışında kendi isteğiyle duran araba geri alınmaz; gaza basıp gidemeyen alınır', () => {
+  const run = (input) => {
+    const { sim } = flat();
+    for (let k = sim.index; k < sim.track.road.length - 20; k += 15) for (const side of [1, -1]) for (const d of [8, 12, 16]) {
+      const r = sim.track.road[k], x = r.x + r.lx * side * (r.half + d), z = r.z + r.lz * side * (r.half + d), y = sim.track.terrainHeight(x, z); if (Math.abs(y - r.y) > 2) continue;
+      sim.vehicle.reset({ x, y, z, yaw: 0 }); sim.index = k; sim.lastRoad = { x: r.x, y: r.y, z: r.z }; sim.stuck = 0; for (let i = 0; i < 60; i++) sim.step(brake);
+      if (sim.vehicle.wheels.some((w) => w.surface !== 'ground') || sim.vehicle.up.y < 0.8 || sim.falling || Math.abs(sim.vehicle.speed) > 0.3) continue;
+      sim.respawned = false; for (let i = 0; i < 4 / DT; i++) sim.step(input); return sim.respawned;
+    }
+    return 'yer yok';
+  };
+  assert.equal(run(brake), false); assert.equal(run({ ...brake, handbrake: 0, brake: 1, throttle: 1 }), true);
+});

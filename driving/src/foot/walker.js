@@ -83,7 +83,7 @@ export class Walker {
   put({ x, y, z, yaw = this.yaw }) {
     this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.yaw = yaw;
     this.body.setTranslation({ x, y: y + CENTER, z }, true);
-    this.grounded = true; this.swimming = false; this.speed = 0; this.moved = true; // kamera buna bakıp yerine atlar
+    this.grounded = true; this.airborne = 0; this.swimming = false; this.speed = 0; this.moved = true; // kamera buna bakıp yerine atlar
     this.safe = [{ x, y, z }]; this.since = 0;
   }
 
@@ -107,7 +107,7 @@ export class Walker {
     const top = this.swimming ? SWIM : run ? RUN : WALK, k = 1 - Math.exp(-(this.grounded ? 11 : this.swimming ? 4 : 2.5) * dt);
     vel.x += (x * top - vel.x) * k; vel.z += (z * top - vel.z) * k;
     if (this.swimming) vel.y += ((water - DEPTH - pos.y) * 5 - vel.y) * (1 - Math.exp(-6 * dt)); // yüzeyde kal
-    else if (this.grounded && jump) { vel.y = JUMP; this.grounded = false; }
+    else if (jump && (this.grounded || (this.airborne < 0.1 && vel.y <= 0))) { vel.y = JUMP; this.grounded = false; this.airborne = 1; this.jumped = true; } // kenardan az önce ayrıldıysa da zıplar
     else if (this.grounded) vel.y = -1.5;
     else vel.y = Math.max(-40, vel.y - GRAVITY * dt);
 
@@ -125,6 +125,7 @@ export class Walker {
       if (Math.hypot(again.x, again.z) > Math.hypot(m.x, m.z) * 1.5 + 1e-4) { m = again; this.lifted = true; }
     }
     const was = this.grounded; this.grounded = !this.swimming && (this.control.computedGrounded() || this.lifted) && vel.y <= 0; this.lifted = false;
+    this.airborne = this.grounded ? 0 : this.airborne + dt;
     pos.x += m.x; pos.y += m.y; pos.z += m.z;
     this.body.setNextKinematicTranslation({ x: pos.x, y: pos.y + CENTER, z: pos.z });
     this.sim.world.step();

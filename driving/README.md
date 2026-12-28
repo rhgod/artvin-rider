@@ -31,11 +31,12 @@ Araba durunca **E** (telefonda "Arabadan in") ile inilir, yanındayken yine **E*
 | Dosya | Görevi |
 | --- | --- |
 | `src/foot/walker.js` | Yaya fiziği: inme yeri, yürüme, zıplama, yüzme, düşme (ekransız çalışır) |
-| `src/foot/person.js` | Karakterin görünüşü, kıyafetleri ve hareketleri; hepsi kodla çizilir |
+| `src/foot/person.js` | Karakterin görünüşü ve kıyafetleri; hepsi kodla çizilir |
+| `src/foot/gait.js` | Karakterin hareketleri: adım, koşu, zıplama, iniş, yüzme, oturma |
 | `src/foot/scenery.js` | Yalnız yayanın dokunduğu yapılar: kale, iskele, seyir terası, duvarlar |
 | `src/foot/on-foot.js` | Tuşlar, telefon düğmeleri, kamera, ayak sesi |
 
-Karaktere yakından bakmak için `npm run dev` açıkken `/dev/kisi.html` (`?yakin`, `?kiyafet=takim`, `?gozluk`, `?hepsi`).
+Karaktere yakından bakmak için `npm run dev` açıkken `/dev/kisi.html` (`?yakin`, `?kiyafet=takim`, `?gozluk`, `?hepsi`), harekete kare kare bakmak için `/dev/hareket.html` (`?hiz=5.6`, `?zipla`, `?yuz`, `?bin`, `?egim=0.3`).
 
 ## Geri bildirim
 

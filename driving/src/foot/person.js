@@ -1,6 +1,7 @@
 // Oyuncunun low poly karakteri. Dışarıdan model ya da kaplama kullanılmaz; bütün biçim ve renkler buradadır.
 // Eksenler araçlarla aynı: +Z ileri, +X sol, y = 0 ayak tabanı. Boy 1,78 m.
 import * as THREE from 'three';
+import { createGait } from './gait.js';
 
 const SKIN = '#d6a07f', SKIN2 = '#c88f70', EAR = '#cf8a6e', HAIR = '#211a16', HAIR2 = '#2c231d', THIN = '#4d382d', THIN2 = '#5f4536', BROW = '#1e1714', BEARD = '#6a4c3b', BEARD2 = '#5d4233', BEARD3 = '#4e3a2f', LIP = '#b9695c', WHITE = '#f4f2ea', BLACK = '#1c1d20';
 
@@ -190,8 +191,8 @@ function foot(o, s) { // y = 0 bilek
 
 export function createPerson(id = DEFAULT_OUTFIT, glasses = false) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  const root = new THREE.Group(), bone = (parent, x, y, z) => { const b = new THREE.Group(); b.position.set(x, y, z); b.rotation.order = 'YXZ'; parent.add(b); return b; };
-  const hips = bone(root, 0, HIP, 0), waist = bone(hips, 0, 0.09, 0), neck = bone(waist, 0, 0.47, 0.008);
+  const root = new THREE.Group(), lean = new THREE.Group(), bone = (parent, x, y, z) => { const b = new THREE.Group(); b.position.set(x, y, z); b.rotation.order = 'YXZ'; parent.add(b); return b; };
+  root.add(lean); const hips = bone(lean, 0, HIP, 0), waist = bone(hips, 0, 0.09, 0), neck = bone(waist, 0, 0.47, 0.008);
   const arm = [1, -1].map((s) => { const up = bone(waist, 0.192 * s, 0.375, -0.004); return { s, up, fore: bone(up, 0, -UPPER, 0) }; });
   const leg = [1, -1].map((s) => { const up = bone(hips, 0.082 * s, 0, 0), low = bone(up, 0, -THIGH, 0); return { s, up, low, foot: bone(low, 0, -SHIN, 0) }; });
   let meshes = [], outfit = id, shades = glasses;
@@ -205,34 +206,10 @@ export function createPerson(id = DEFAULT_OUTFIT, glasses = false) {
   }
   dress();
 
-  let phase = 0, go = 0, run = 0, air = 0, swim = 0, t = 0;
-  const ease = (v, to, k, dt) => v + (to - v) * (1 - Math.exp(-k * dt));
+  const gait = createGait({ root, lean, hips, waist, neck, arm, leg }, { HIP, THIGH, SHIN, ANKLE });
   return {
     group: root, dress, get outfit() { return outfit; }, get glasses() { return shades; },
-    /** Her karede: speed yerdeki hız (m/sn), grounded, swimming. Adım boyu hıza bağlıdır, ayak yerde kaymaz. */
-    update(dt, { speed = 0, grounded = true, swimming = false } = {}) {
-      t += dt; go = ease(go, Math.min(1, speed / 1.1), 10, dt); run = ease(run, smooth(2.6, 5, speed), 7, dt); air = ease(air, grounded || swimming ? 0 : 1, 12, dt); swim = ease(swim, swimming ? 1 : 0, 5, dt);
-      const stride = 1.5 + run * 1.35, before = phase; phase += ((swimming ? 0.75 : speed) / (swimming ? 0.9 : stride)) * Math.PI * 2 * dt;
-      const land = 1 - Math.max(air, swim), w = go * land, breath = Math.sin(t * 1.7) * 0.5 + 0.5;
-      const swing = (0.46 + run * 0.34) * w; let low = 9;
-      for (const l of leg) {
-        const p = phase + (l.s > 0 ? 0 : Math.PI), fwd = Math.sin(p), lift = Math.max(0, Math.cos(p + 0.35)); // cos > 0: ayak havada öne gidiyor
-        const a = fwd * swing + 0.13 * run * w, knee = (0.1 + run * 0.18) * w + lift ** 1.3 * (0.85 + run * 0.75) * w;
-        const th = a + (l.s > 0 ? 0.62 : 0.18) * air + (0.25 + 0.3 * Math.sin(t * 3 + l.s * 1.5)) * swim, kn = knee + (l.s > 0 ? 0.95 : 0.55) * air + 0.45 * swim;
-        l.up.rotation.set(-th, 0.07 * l.s * (1 - w), 0.025 * l.s * (1 - w * 0.7)); l.low.rotation.x = kn;
-        const tilt = th - kn, toe = Math.max(0, -fwd) * 0.35 * w * (1 - lift) - lift * 0.1 * w; l.foot.rotation.x = tilt * (1 - 0.35 * air) + toe + 0.3 * air;
-        low = Math.min(low, -(THIGH * Math.cos(th) + SHIN * Math.cos(tilt)) - ANKLE);
-      }
-      const flight = Math.max(0, Math.sin(phase * 2 + 0.6)) * 0.055 * run * w;
-      hips.position.y = (-low + flight) * land + (1 - land) * (HIP - 0.03); hips.position.x = Math.sin(phase) * 0.012 * w; hips.rotation.y = Math.sin(phase) * -0.09 * w;
-      waist.rotation.set(0.03 + run * 0.17 * w + 0.1 * air + 0.12 * swim, Math.sin(phase) * 0.17 * w, 0); waist.scale.set(1, 1, 1 + breath * 0.012 * (1 - w));
-      neck.rotation.set(-run * 0.12 * w - 0.08 * air + breath * 0.012, Math.sin(phase) * -0.08 * w + Math.sin(t * 0.43) * 0.28 * Math.max(0, Math.sin(t * 0.19)) * (1 - go), 0);
-      for (const r of arm) {
-        const f = Math.sin(phase + (r.s > 0 ? Math.PI : 0)), stroke = Math.sin(t * 3.4);
-        r.up.rotation.set(-(f * (0.42 + run * 0.42) * w - 0.06 * run * w) - 0.3 * air - (1.25 + 0.2 * stroke) * swim, 0, r.s * (0.1 + 0.02 * breath + 0.5 * air + (0.45 + 0.4 * stroke) * swim + 0.03 * run));
-        r.fore.rotation.set(-(0.14 + 0.16 * w + run * 1.25 * w + Math.max(0, f) * 0.25 * w + 0.5 * air + 0.3 * swim), 0, -r.s * 0.03);
-      }
-      return Math.floor(before / Math.PI) !== Math.floor(phase / Math.PI) && w > 0.5; // bir ayak yere bastı
-    },
+    /** Her karede; state için gait.js'e bak. true: bir ayak yere bastı */
+    update: (dt, state) => gait(dt, state),
   };
 }

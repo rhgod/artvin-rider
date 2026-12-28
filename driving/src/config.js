@@ -1,87 +1,35 @@
-// Sürüş hissini belirleyen bütün değerler burada.
-// Oyun içinde T tuşu ile açılan panelden de canlı değiştirilebilirler.
-// Birimler: metre, saniye, kilogram, newton, derece.
+// Araç + sürüş versiyonu + yük birleşip fiziğin kullandığı tek ayara dönüşür.
+import { CARS, DEFAULT_CAR } from './cars.js';
+import { DEFAULT_STYLE, STYLES } from './styles.js';
 
-/** Eğlenceli, arcade his: çok tutuş, kolay toparlanan kayma. */
-export const FUN = {
-  // Motor ve fren
-  engineForce: 8200, // kalkıştaki itiş gücü (N)
-  enginePower: 115000, // yüksek hızdaki güç sınırı (W)
-  topSpeedKmh: 135,
-  reverseSpeedKmh: 32,
-  brakeForce: 13500,
-  brakeFront: 0.6, // frenin ne kadarı önde (0-1)
-  handbrakeForce: 5200,
-  engineBraking: 700,
-  driveRear: 1, // 1 = arkadan itiş, 0 = önden çekiş
+/**
+ * load: araçtaki yolcu ve eşyalar. Her biri { kg, x, y, z }; y zeminden yükseklik, z öne doğru (metre).
+ * İleride "kaç kişi, kaç valiz" özelliği yalnızca bu listeyi dolduracak.
+ */
+export function makeSetup({ car = DEFAULT_CAR, style = DEFAULT_STYLE, tweaks = {}, load = [] } = {}) {
+  return { carId: car, styleId: style, car: CARS[car], ...STYLES[style], ...tweaks, load };
+}
 
-  // Tutuş
-  gripFront: 1.5,
-  gripRear: 1.45,
-  slidingGrip: 0.86, // lastik kaymaya başlayınca kalan tutuş oranı
-  peakSlipDeg: 8, // en yüksek tutuşun olduğu kayma açısı
-  handbrakeGrip: 0.5, // el freni çekiliyken arka tutuş oranı
+/** Koltuk ve bagaj yerleri, yük listesi kurarken kullanılır. */
+export function seat(car, slot, kg = 75) {
+  const c = CARS[car], half = c.wheelbase / 2;
+  const at = {
+    driver: [0.36, 0.62, 0.05], front: [-0.36, 0.62, 0.05], rearLeft: [0.4, 0.62, -0.8], rearMid: [0, 0.64, -0.8], rearRight: [-0.4, 0.62, -0.8],
+    trunk: [0, 0.72, -half - 0.35], roof: [0, c.height + 0.15, -0.15],
+  }[slot];
+  return { kg, x: at[0], y: at[1] + (slot === 'roof' ? 0 : c.clearance - 0.14), z: at[2] };
+}
 
-  // Direksiyon
-  steerLowSpeedDeg: 34,
-  steerHighSpeedDeg: 9,
-  steerSpeed: 4.2, // direksiyonun dönme hızı (1/s)
-  steerReturn: 7,
-
-  // Yardımcılar
-  counterSteer: 0.55, // kayarken otomatik karşı direksiyon (0-1)
-  yawDamping: 1.1, // spin atmayı zorlaştırır
-  airControl: 1.6, // havadayken aracı düzeltme
-  downforce: 1.6,
-  rollInfluence: 0.35, // 0 = hiç yatmaz, 1 = kolayca devrilir
-
-  // Gövde ve süspansiyon
-  mass: 1050,
-  centerOfMass: -0.32,
-  suspensionLength: 0.34,
-  suspensionHz: 2.0,
-  suspensionDamping: 0.5,
-
-  // Dünya
-  gravity: 12.5,
-};
-
-/** Ağır ve gerçekçiye yakın his: az yardım, uzun fren mesafesi. */
-export const REALISTIC = {
-  ...FUN,
-  engineForce: 5200,
-  enginePower: 72000,
-  topSpeedKmh: 150,
-  brakeForce: 9800,
-  handbrakeForce: 4200,
-  gripFront: 1.0,
-  gripRear: 1.02,
-  slidingGrip: 0.78,
-  peakSlipDeg: 7,
-  handbrakeGrip: 0.6,
-  steerSpeed: 2.6,
-  steerReturn: 4,
-  steerHighSpeedDeg: 7,
-  counterSteer: 0.15,
-  yawDamping: 0.35,
-  airControl: 0,
-  downforce: 0.4,
-  rollInfluence: 0.7,
-  mass: 1200,
-  suspensionHz: 1.6,
-  suspensionDamping: 0.38,
-  gravity: 9.81,
-};
-
-export const PRESETS = { Eğlenceli: FUN, 'Ağır ve gerçekçi': REALISTIC };
-
-/** Zemin türleri: tutuş çarpanı ve yuvarlanma direnci. */
+/**
+ * Zemin türleri. grip: tutuş, slide: kayarken kalan tutuş, peak: en iyi tutuşun geldiği kaymanın genişliği,
+ * drag: yuvarlanma direnci, rough: tekerleğe gelen tümseklerin yüksekliği (m), wave: tümsek boyu (m).
+ */
 export const SURFACES = {
-  asphalt: { grip: 1, drag: 0.012, label: 'Asfalt' },
-  wet: { grip: 0.72, drag: 0.014, label: 'Islak asfalt' },
-  gravel: { grip: 0.62, drag: 0.03, label: 'Stabilize' },
-  town: { grip: 0.95, drag: 0.014, label: 'Beton' },
-  broken: { grip: 0.9, drag: 0.02, label: 'Bozuk asfalt' },
-  dirt: { grip: 0.58, drag: 0.04, label: 'Toprak yol' },
-  ground: { grip: 0.5, drag: 0.07, label: 'Arazi' },
+  asphalt: { grip: 1, slide: 0.8, peak: 1, drag: 0.012, rough: 0.001, wave: 3, label: 'Asfalt' },
+  wet: { grip: 0.72, slide: 0.72, peak: 1, drag: 0.014, rough: 0.001, wave: 3, label: 'Islak asfalt' },
+  town: { grip: 0.93, slide: 0.8, peak: 1, drag: 0.014, rough: 0.003, wave: 1.6, label: 'Beton' },
+  broken: { grip: 0.9, slide: 0.82, peak: 1.1, drag: 0.02, rough: 0.028, wave: 2.4, label: 'Bozuk asfalt' },
+  gravel: { grip: 0.62, slide: 0.92, peak: 2, drag: 0.028, rough: 0.016, wave: 1.2, loose: 1, label: 'Çakıl' },
+  dirt: { grip: 0.56, slide: 0.9, peak: 1.9, drag: 0.04, rough: 0.042, wave: 2, loose: 1, label: 'Toprak yol' },
+  ground: { grip: 0.48, slide: 0.92, peak: 2.3, drag: 0.075, rough: 0.055, wave: 1.9, loose: 1, label: 'Arazi' },
 };

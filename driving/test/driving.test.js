@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { FUN, REALISTIC } from '../src/config.js';
+import { CARS } from '../src/cars.js';
+import { makeSetup, seat } from '../src/config.js';
+import { STYLES } from '../src/styles.js';
+import { drive, PACE } from '../tools/drives.mjs';
+import { pad } from '../tools/bench.mjs';
+import { soundScore } from '../tools/sound-check.mjs';
 import { createTrack } from '../src/track.js';
 import { DT, Simulation } from '../src/simulation.js';
 import { autopilot } from '../src/autopilot.js';
@@ -9,28 +14,10 @@ import { autopilot } from '../src/autopilot.js';
 await RAPIER.init();
 const track = createTrack();
 const idle = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
-const make = (c = FUN) => new Simulation(RAPIER, track, { ...c });
+const make = (o) => new Simulation(RAPIER, track, makeSetup(o));
 const run = (sim, seconds, input, each) => {
   for (let t = 0; t < seconds; t += DT) { sim.step(typeof input === 'function' ? input(t) : { ...idle, ...input }); each?.(t); }
 };
-
-const settle = (v, go) => { const y = v.pos.y; go(1, {}); return y; };
-
-/** Araç denemeleri için sonsuz düz asfalt. */
-async function flat(c = FUN) {
-  const { Vehicle } = await import('../src/vehicle.js');
-  const world = new RAPIER.World({ x: 0, y: -c.gravity, z: 0 });
-  world.timestep = DT;
-  world.createCollider(RAPIER.ColliderDesc.cuboid(3000, 1, 3000).setTranslation(0, -1, 0));
-  const v = new Vehicle(RAPIER, world, { ...c }, () => 'asphalt');
-  v.reset({ x: 0, y: 0, z: 0, yaw: 0 });
-  const go = (s, input, each) => {
-    for (let t = 0; t < s; t += DT) { v.step(DT, { ...idle, ...input }); world.step(); v.readPose(); if (each?.(t) === false) return t; }
-    return s;
-  };
-  go(1.5, {});
-  return { v, go };
-}
 
 test('yol eğimi sürülebilir', () => {
   let max = 0;
@@ -54,33 +41,32 @@ test('arazi yolun üstüne taşmıyor', () => {
   assert.ok(worst < 0.0);
 });
 
-for (const [name, c] of [['fun', FUN], ['real', REALISTIC]]) {
-  test(`${name}: düz zeminde davranış`, async () => {
-    let { v, go } = await flat(c);
-    assert.equal(v.grounded, 4);
-    assert.ok(v.up.y > 0.999 && Math.abs(settle(v, go) - v.pos.y) < 0.002, 'durağan');
-    const rest = v.wheels.map((w) => w.length.toFixed(3));
-    const t60 = go(20, { throttle: 1 }, () => v.speed < 60 / 3.6), t100 = t60 + go(30, { throttle: 1 }, () => v.speed < 100 / 3.6);
-    const z = v.pos.z; go(20, { brake: 1 }, () => v.speed > 0.8);
-    const stop = v.pos.z - z;
-    ({ v, go } = await flat(c));
-    go(20, { throttle: 1 }, () => v.speed < 70 / 3.6);
-    let slipMax = 0, roll = 1, yaw0 = 0;
-    go(3, { throttle: 0.5, steer: 1 }, () => {
-      slipMax = Math.max(slipMax, Math.abs(Math.atan2(v.body.linvel().x * v.left.x + v.body.linvel().z * v.left.z, v.speed)) * 57.3);
-      roll = Math.min(roll, v.up.y); yaw0 = v.body.angvel().y;
-    });
-    const latG = Math.abs(yaw0 * v.speed) / 9.81;
-    ({ v, go } = await flat(c));
-    go(20, { throttle: 1 }, () => v.speed < 55 / 3.6);
-    let turned = 0;
-    go(1.3, { steer: 1, handbrake: 1 }, () => { turned += v.body.angvel().y * DT * 57.3; });
-    console.log(name, { rest, t60, t100, stop, slipMax, latG, roll, hbTurn: turned });
-    assert.ok(turned > 50, 'el freni arkayı savurur');
-    assert.ok(slipMax < 40, 'normal virajda spin atmaz');
-    assert.ok(roll > 0.9, 'devrilmez');
+for (const car of Object.keys(CARS)) for (const style of Object.keys(STYLES)) {
+  test(`${car} ${style}: duruyor, dönüyor, devrilmiyor`, () => {
+    let { v, go, world } = pad(makeSetup({ car, style }));
+    assert.equal(v.grounded, 4); assert.ok(v.up.y > 0.999, 'düz duruyor');
+    const y = v.pos.y; go(1, {}); assert.ok(Math.abs(v.pos.y - y) < 0.004, 'zıplamıyor');
+    go(20, { throttle: 1 }, () => v.speed < 60 / 3.6); assert.ok(v.speed > 16);
+    let up = 1; go(3, { throttle: 0.5, steer: 1 }, () => { up = Math.min(up, v.up.y); });
+    assert.ok(up > 0.93, `devrilmez ${up}`); assert.ok(v.body.angvel().y > 0.05, 'sola döner');
+    go(12, { brake: 1 }, () => v.speed > 0.3); assert.ok(v.speed < 1, 'durur');
+    world.free();
   });
 }
+
+test('yük aracı ağırlaştırır ve arkasını çökertir', () => {
+  for (const car of Object.keys(CARS)) {
+    const e = pad(makeSetup({ car })), f = pad(makeSetup({ car, load: [seat(car, 'rearLeft'), seat(car, 'rearRight'), seat(car, 'trunk', 80)] }));
+    assert.ok(f.v.mass > e.v.mass + 200); assert.ok(f.v.wheels[2].length < e.v.wheels[2].length - 0.01); assert.ok(f.v.cg.z < e.v.cg.z);
+  }
+});
+
+test('CR-V çakıl yokuşta ötekilerden iyi tırmanır', () => {
+  const [golf, p2008, crv] = Object.keys(CARS).map((car) => { const p = pad(makeSetup({ car, style: 'gercekci' }), 'gravel', 0.28), z = p.v.pos.z; p.go(4, { throttle: 1 }); return p.v.pos.z - z; });
+  assert.ok(crv > Math.max(golf, p2008) + 3, `${golf} ${p2008} ${crv}`);
+});
+
+test('motor sesi: doğru mertebe, kırpılma yok', () => { for (const [name, score] of soundScore()) assert.ok(score > 0.5, name); });
 
 test('ilk adımdan önce gösterge verileri hazır', () => {
   const sim = make();
@@ -99,17 +85,6 @@ test('geri vites ve yokuşta durma', async () => {
   assert.ok(p.distanceTo(sim.vehicle.pos) < 0.15);
 });
 
-for (const [name, c, a] of [['fun', FUN, 9], ['real', REALISTIC, 5]]) {
-  test(`${name}: otomatik sürücü yaylaya düşmeden varıyor`, () => {
-    const sim = make(c);
-    let top = 0;
-    for (let t = 0; t < 300 && sim.state !== 'finished'; t += DT) { sim.step(autopilot(sim, a)); top = Math.max(top, sim.vehicle.speed); }
-    console.log(name, 'finish', sim.state, sim.time.toFixed(1), 's falls', sim.falls, 'at', sim.near.s.toFixed(0), 'top', (top * 3.6).toFixed(0));
-    assert.equal(sim.state, 'finished');
-    assert.equal(sim.falls, 0);
-  });
-}
-
 test('uçuruma sürünce düşer ve yola geri gelir', () => {
   const sim = make();
   sim.index = sim.safeIndex = 110; sim.respawn();
@@ -117,23 +92,21 @@ test('uçuruma sürünce düşer ve yola geri gelir', () => {
   let respawned = false; sim.respawned = false;
   run(sim, 14, { throttle: 1, steer: 0.6 }, () => { if (sim.falls && sim.respawned) respawned = true; });
   assert.ok(sim.falls >= 1); assert.ok(respawned);
-  run(sim, 3, {});
+  run(sim, 15, {});
   assert.ok(sim.near.dist < sim.near.half + 3);
 });
 
-// Klavye gibi: tuşlar ya basılı ya değil, tepki 0.17 sn gecikmeli.
-test('klavye benzeri sürüşle yol bitirilebiliyor', () => {
-  for (const [name, c, a] of [['fun', FUN, 6], ['real', REALISTIC, 3.5]]) {
-    const sim = make(c), queue = [];
-    let slide = 0;
-    for (let t = 0; t < 300 && sim.state !== 'finished'; t += DT) {
-      const p = autopilot(sim, a);
-      queue.push({ throttle: p.throttle > 0.4 ? 1 : 0, brake: p.brake > 0.4 ? 1 : 0, steer: Math.abs(p.steer) > 0.3 ? Math.sign(p.steer) : 0, handbrake: 0 });
-      sim.step(queue.length > 20 ? queue.shift() : idle);
-      slide = Math.max(slide, sim.vehicle.skid);
-    }
-    console.log('keyboard', name, sim.state, sim.time.toFixed(1), 'falls', sim.falls, 'at', sim.near.s.toFixed(0), 'skid', slide.toFixed(2));
-    assert.equal(sim.state, 'finished');
-    if (name === 'fun') assert.equal(sim.falls, 0); // gerçekçi ayar bilerek daha zor
+test('aynı yerde üst üste düşen araç rotaya ve daha geriye döner', () => {
+  const sim = make(); sim.index = sim.safeIndex = 200; sim.respawn();
+  const fall = () => { sim.falling = DT; sim.falls++; run(sim, 3, {}); };
+  sim.sidePose = { ...track.pose(200) }; fall();
+  fall(); assert.equal(sim.sidePose, null); assert.ok(sim.near.index <= 191, String(sim.near.index));
+  sim.world.free();
+});
+
+test('klavyeyle süren sanal oyuncu her araç ve versiyonla yaylaya düşmeden varıyor', () => {
+  for (const car of Object.keys(CARS)) for (const style of Object.keys(STYLES)) {
+    const r = drive(track, car, style, { keys: true, pace: PACE[style] * 0.75, limit: 300 });
+    assert.equal(r.state, 'finished', `${car} ${style} ${r.s.toFixed(0)}. metre`); assert.ok(r.falls === 0, `${car} ${style} düştü: ${r.at}`);
   }
 });

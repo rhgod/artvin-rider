@@ -3,7 +3,7 @@ const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'hand',
 };
-const ACTIONS = { KeyR: 'reset', KeyC: 'camera', KeyT: 'tune', KeyN: 'mute', KeyM: 'map', KeyF: 'fly' };
+const ACTIONS = { KeyR: 'reset', KeyC: 'camera', KeyT: 'tune', KeyN: 'mute', KeyM: 'map', KeyF: 'fly', KeyV: 'garage', ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`Digit${n}`, `style${n}`])) };
 
 export function createInput(onAction) {
   const held = new Set();

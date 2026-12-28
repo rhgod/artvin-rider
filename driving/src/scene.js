@@ -1,7 +1,7 @@
 // Low poly görünüm: arazi, yol, ağaçlar, dere, araç modeli.
 import * as THREE from 'three';
 import { BOUNDS, WATER_Y } from './track.js';
-import { CAR } from './vehicle.js';
+import { createCarMesh } from './car-models.js';
 
 const mat = (color, extra) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
 function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
@@ -112,39 +112,6 @@ function mountains(scene) {
   }
 }
 
-export function createCarMesh() {
-  const car = new THREE.Group(), body = new THREE.Group(); car.add(body);
-  const paint = mat('#c8372d'), glass = mat('#22343c'), trim = mat('#2a2c2b'), chrome = mat('#d8d6cc');
-  // Köşeli, eski usul bir sedan
-  box(body, paint, 1.62, 0.44, 3.96, 0, 0.12, 0);
-  box(body, paint, 1.56, 0.12, 1.2, 0, 0.39, 1.32);
-  box(body, paint, 1.56, 0.12, 0.86, 0, 0.39, -1.5);
-  box(body, trim, 1.66, 0.12, 4.0, 0, -0.12, 0);
-  box(body, glass, 1.34, 0.44, 1.7, 0, 0.62, -0.2);
-  box(body, glass, 1.32, 0.05, 0.62, 0, 0.6, 0.82, 0.86);
-  box(body, glass, 1.32, 0.05, 0.5, 0, 0.62, -1.14, -0.95);
-  box(body, paint, 1.4, 0.07, 1.62, 0, 0.87, -0.2);
-  for (const x of [0.68, -0.68]) for (const z of [0.62, -0.2, -1.0]) box(body, paint, 0.06, 0.46, 0.08, x, 0.62, z);
-  box(body, chrome, 1.68, 0.1, 0.12, 0, -0.04, 2.0); box(body, chrome, 1.68, 0.1, 0.12, 0, -0.04, -2.0);
-  box(body, trim, 1.1, 0.18, 0.04, 0, 0.18, 1.99);
-  const lamp = new THREE.MeshBasicMaterial({ color: '#fff3c4' });
-  const tail = new THREE.MeshBasicMaterial({ color: '#5a1210' });
-  for (const x of [0.64, -0.64]) { box(body, lamp, 0.26, 0.2, 0.05, x, 0.18, 1.99); box(body, tail, 0.3, 0.16, 0.05, x, 0.18, -1.99); }
-  // Tavan bagajı ve yayla yükü
-  box(body, trim, 1.2, 0.04, 1.3, 0, 0.98, -0.2);
-  box(body, mat('#b98b4e'), 0.7, 0.26, 0.6, 0.12, 1.12, -0.05); box(body, mat('#3c6e91'), 0.5, 0.2, 0.42, -0.2, 1.1, -0.58);
-
-  const tyre = new THREE.CylinderGeometry(CAR.wheelRadius, CAR.wheelRadius, 0.22, 12).rotateZ(Math.PI / 2);
-  const hub = new THREE.BoxGeometry(0.235, 0.3, 0.09), hub2 = new THREE.BoxGeometry(0.235, 0.09, 0.3);
-  const wheels = [0, 1, 2, 3].map(() => {
-    const steer = new THREE.Group(), spin = new THREE.Group(); steer.add(spin);
-    const t = new THREE.Mesh(tyre, trim); t.castShadow = true;
-    spin.add(t, new THREE.Mesh(hub, chrome), new THREE.Mesh(hub2, chrome)); car.add(steer);
-    return { steer, spin };
-  });
-  return { car, body, wheels, tail };
-}
-
 /** Test pistinin görünümü */
 function testWorld(scene, sim, track) {
   scene.add(terrainMesh(sim.terrain));
@@ -208,7 +175,9 @@ export function createScene(canvas, sim, track, world) {
     scene.add(g); return g;
   });
 
-  const model = createCarMesh(); scene.add(model.car);
+  let model = null;
+  const setCar = (id) => { if (model) { scene.remove(model.car); model.car.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); } model = createCarMesh(id); scene.add(model.car); };
+  setCar(sim.setup.carId);
 
   // Toz ve lastik dumanı
   const N = 90, puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.3, 0), new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.55 }), N);
@@ -235,5 +204,5 @@ export function createScene(canvas, sim, track, world) {
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
-  return { renderer, scene, camera, sun, model, cones, emit, updatePuffs };
+  return { renderer, scene, camera, sun, get model() { return model; }, setCar, cones, emit, updatePuffs };
 }

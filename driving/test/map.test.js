@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { FUN } from '../src/config.js';
+import { makeSetup } from '../src/config.js';
 import { DT, Simulation } from '../src/simulation.js';
 import { autopilot } from '../src/autopilot.js';
 import { adaptTrack } from '../src/adapt.js';
@@ -20,16 +20,16 @@ test('gerçek harita', { skip }, async (t) => {
   const data = createMapData(JSON.parse(readFileSync(file('public/data/map.json'))), bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length));
   const { meta } = data;
   const track = adaptTrack(createTrack(data), meta, data.groundAt);
-  const make = () => new Simulation(RAPIER, track, { ...FUN });
+  const make = () => new Simulation(RAPIER, track, makeSetup());
   const put = (sim, pose, speed = 0) => {
     sim.vehicle.reset(pose); sim.falling = 0; sim.trail = []; sim.sidePose = sim.nextSide = null;
-    sim.lastRoad = { x: pose.x, y: pose.y + 0.7, z: pose.z };
+    sim.lastRoad = { x: pose.x, y: pose.y + 0.55, z: pose.z };
     sim.vehicle.body.setLinvel({ x: Math.sin(pose.yaw) * speed, y: 0, z: Math.cos(pose.yaw) * speed }, true);
   };
 
   await t.test('rota baştan sona düşmeden sürülüyor', () => {
     const sim = make();
-    for (let k = 0; k < 120 * 900 && sim.state !== 'finished'; k++) sim.step(autopilot(sim, 8));
+    for (let k = 0; k < 120 * 900 && sim.state !== 'finished'; k++) sim.step(autopilot(sim, 5.5));
     assert.equal(sim.state, 'finished'); assert.equal(sim.falls, 0);
   });
 

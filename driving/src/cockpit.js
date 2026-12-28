@@ -3,6 +3,9 @@
 // Koordinatlar aracın yerel eksenleridir: +Z ileri, +X sol (direksiyon solda).
 import * as THREE from 'three';
 
+import { CARS } from './cars.js';
+import { RIDE } from './vehicle.js';
+
 export const EYE = new THREE.Vector3(0.36, 0.74, -0.18);
 
 export function createCockpit() {
@@ -54,7 +57,7 @@ export function createCockpit() {
   const wheel = new THREE.Group(); column.add(wheel);
   wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.015, 7, 26), dark));
   box(dark, 0.36, 0.035, 0.018, 0, 0, 0, 0, wheel); box(dark, 0.035, 0.18, 0.018, 0, -0.09, 0, 0, wheel);
-  box(paint, 0.09, 0.07, 0.03, 0, 0, -0.005, 0, wheel); box(dark, 0.05, 0.05, 0.25, 0, 0, 0.13, 0, column);
+  box(chrome, 0.05, 0.05, 0.03, 0, 0, -0.005, 0, wheel); box(dark, 0.05, 0.05, 0.25, 0, 0, 0.13, 0, column);
   // Dikiz aynası ve sallanan nazar boncuğu
   box(dark, 0.26, 0.075, 0.03, 0, 0.915, 0.42); box(chrome, 0.235, 0.055, 0.01, 0, 0.915, 0.4);
   const charm = new THREE.Group(); charm.position.set(0, 0.877, 0.42); scene.add(charm);
@@ -64,18 +67,20 @@ export function createCockpit() {
     m.position.set(0, -0.11, -z); charm.add(m);
   });
 
+  // Araca göre göz yüksekliği, boya ve direksiyon
+  const LOOK = { golf: [1.2, 1, '#4a4a49'], p2008: [1.3, 0.84, '#514d49'], crv: [1.44, 1.08, '#66604f'] }, seatAt = EYE.clone();
+  function setCar(id) { const [eye, size, tone] = LOOK[id]; seatAt.y = eye - RIDE; paint.color.set(CARS[id].color); dash.color.set(tone); wheel.scale.setScalar(size); }
+
   let turn = 0, swing = 0, rate = 0, pitch = 0, pitchRate = 0, look = 0, lastSpeed = 0, needleRev = 0;
   const inverse = new THREE.Quaternion(), sunDir = new THREE.Vector3(-70, 110, -60).normalize();
   return {
-    scene, camera,
+    scene, camera, setCar,
     /** Direksiyon, göstergeler ve bakış. worldCamera aynı gözden dünyaya bakar. */
-    update(dt, vehicle, steer, throttle, pos, quat, worldCamera) {
+    update(dt, vehicle, steer, pos, quat, worldCamera) {
       const k = 1 - Math.exp(-12 * dt), v = vehicle.speed, kmh = Math.abs(v) * 3.6;
       turn += (steer * 2.3 - turn) * k; wheel.rotation.z = -turn;
-      speedo(kmh / 160);
-      const gears = [0, 28, 52, 82, 118, 170]; let g = 0; while (g < 4 && kmh > gears[g + 1]) g++;
-      const want = 0.14 + 0.62 * ((kmh - gears[g] * 0.55) / (gears[g + 1] - gears[g] * 0.55)) + throttle * 0.08;
-      needleRev += (want - needleRev) * (1 - Math.exp(-7 * dt)); rev(needleRev);
+      speedo(kmh / 200);
+      needleRev += (vehicle.rpm / 7500 - needleRev) * (1 - Math.exp(-14 * dt)); rev(needleRev);
       // Boncuk: virajda ve frende savrulan küçük sarkaç
       const h = Math.min(dt, 0.04), side = v * vehicle.body.angvel().y, accel = dt > 0 ? THREE.MathUtils.clamp((v - lastSpeed) / dt, -15, 15) : 0; lastSpeed = v;
       rate += (-60 * swing - 2.2 * rate - side * 4) * h; swing = THREE.MathUtils.clamp(swing + rate * h, -0.9, 0.9); charm.rotation.z = swing;
@@ -87,7 +92,7 @@ export function createCockpit() {
       camera.aspect = worldCamera.aspect; camera.fov = camera.aspect < 1 ? 82 : 66; camera.updateProjectionMatrix();
       sun.position.copy(sunDir).applyQuaternion(inverse.copy(quat).invert()).multiplyScalar(5);
 
-      worldCamera.position.copy(EYE).applyQuaternion(quat).add(pos);
+      worldCamera.position.copy(seatAt).applyQuaternion(quat).add(pos);
       worldCamera.quaternion.copy(quat).multiply(camera.quaternion);
       worldCamera.fov = camera.fov; worldCamera.updateProjectionMatrix();
     },

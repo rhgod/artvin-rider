@@ -41,3 +41,5 @@ Oyuna bağlarken:
 - Oyunun "sesi kapat" tuşu YouTube ve Spotify'ı susturmaz; ayrıca `screen.stop()` çağrılmalı. Onların ses düzeyi kendi oynatıcılarında ayarlanır.
 
 Bilinen sınırlar: gerçek CarPlay alıcısı Apple lisanslı donanım ister, web sayfası olamaz. Spotify, giriş yapmayanlara kısa önizleme çalar. Ekran kapanınca YouTube ve Spotify durur (YouTube arka planda çalmayı yasaklıyor), 8-bit radyo çalmaya devam eder.
+
+Yerel denemede (127.0.0.1) plak şirketi videoları "This video is unavailable" der; aynı videolar rhgod.github.io adresinde çalıyor (28.12.2026'da denendi).

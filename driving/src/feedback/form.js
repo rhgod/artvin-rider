@@ -46,15 +46,14 @@ export function createFeedback({ canvas, where, notice, server = SERVER }) {
   for (const n of ['pointerup', 'pointercancel']) shot.addEventListener(n, (e) => { if (pen?.id === e.pointerId) pen = null; });
   undo.addEventListener('click', () => { ctx.drawImage(clean, 0, 0); marked = false; undo.hidden = true; });
 
-  /** Oyun görüntüsü, üstünde minimap ya da açıksa büyük harita */
+  /** Oyun görüntüsü ve üstünde minimap; büyük harita açıksa yalnız harita */
   function picture() {
-    const k = Math.min(1, WIDTH / Math.max(innerWidth, innerHeight)); shot.width = Math.round(innerWidth * k); shot.height = Math.round(innerHeight * k);
-    ctx.drawImage(canvas, 0, 0, shot.width, shot.height);
-    for (const c of document.querySelectorAll('.ar-mini canvas, .ar-map canvas')) {
-      if (!c.width || !c.checkVisibility({ visibilityProperty: true })) continue;
-      const r = c.getBoundingClientRect(); ctx.save();
-      if (c.closest('.ar-mini')) { ctx.beginPath(); ctx.ellipse((r.left + r.width / 2) * k, (r.top + r.height / 2) * k, r.width / 2 * k, r.height / 2 * k, 0, 0, 7); ctx.clip(); }
-      ctx.drawImage(c, r.left * k, r.top * k, r.width * k, r.height * k); ctx.restore();
+    const shown = (q) => [...document.querySelectorAll(q)].find((c) => c.width && c.checkVisibility({ visibilityProperty: true })), map = shown('.ar-map canvas'), mini = !map && shown('.ar-mini canvas');
+    const w = map ? map.clientWidth : innerWidth, h = map ? map.clientHeight : innerHeight, k = Math.min(1, WIDTH / Math.max(w, h)); shot.width = Math.round(w * k); shot.height = Math.round(h * k);
+    ctx.drawImage(map || canvas, 0, 0, shot.width, shot.height);
+    if (mini) {
+      const r = mini.getBoundingClientRect(), d = r.width * k; ctx.save(); ctx.beginPath(); ctx.arc(r.left * k + d / 2, r.top * k + d / 2, d / 2, 0, 7); ctx.clip();
+      ctx.drawImage(mini, r.left * k, r.top * k, d, d); ctx.restore();
     }
     clean = el('canvas', { width: shot.width, height: shot.height }); clean.getContext('2d').drawImage(shot, 0, 0);
   }

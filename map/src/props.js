@@ -475,3 +475,41 @@ export function createMinibus() {
   }
   return group('minibus', m);
 }
+
+/** Uzaktaki ağaç: 14 birim boy, 2,2 yarıçap, 8 üçgen. Rengi örnekten (instanceColor) gelir. */
+export function createFarTreeGeometry() {
+  const m = new Mesher(), hi = new THREE.Color(1.12, 1.12, 1.12), lo = new THREE.Color(0.72, 0.72, 0.72), n = 4;
+  const ring = Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [Math.sin(a) * 2.2, 4.2, Math.cos(a) * 2.2]; });
+  for (let i = 0; i < n; i++) { m.tri(ring[i], ring[(i + 1) % n], [0, 14, 0], lo, lo, hi); m.tri(ring[(i + 1) % n], ring[i], [0, 0.2, 0], lo); }
+  return m.geometry();
+}
+
+/** Dış viraj levhası: beyaz zemin, kırmızı ok; dir = 1 ise ok +X yönünü gösterir. */
+export function createChevronGeometry(dir = 1) {
+  const m = new Mesher(), white = tint('#f1f0ea'), red = tint('#c0211d'), y = 1.25, h = 0.36;
+  m.box(0, -0.4, 0, 0.07, 1.3, 0.07, tint('#9aa0a3'), { skip: 'd' });
+  m.box(0, y - 0.42, 0, 0.84, 0.84, 0.05, white);
+  for (const s of [1, -1]) {
+    const z = s * 0.032, w = 0.2;
+    for (const k of [1, -1]) {
+      const q = [[-0.22 * dir, y + k * h, z], [(-0.22 + w) * dir, y + k * h, z], [(0.08 + w) * dir, y, z], [0.08 * dir, y, z]];
+      if (s * k * dir > 0) q.reverse(); m.quad(...q, red);
+    }
+  }
+  return m.geometry();
+}
+
+/** Park etmiş damperli kamyon, ~7,4 m, ön yüzü +Z. */
+export function createTruck(colour = '#b5402f') {
+  const m = new Mesher(), cab = tint(colour), dark = tint('#26292b'), bed = tint('#8a8f8c'), glass = tint('#27333a');
+  m.box(0, 0.62, -0.2, 0.95, 0.25, 7, dark);
+  m.box(0, 0.75, 2.55, 2.35, 1.0, 1.9, cab); m.box(0, 1.75, 2.45, 2.3, 1.0, 1.65, cab, { taper: 0.92 });
+  m.box(0, 1.85, 3.2, 1.95, 0.68, 0.1, glass); for (const s of [1, -1]) m.box(s * 1.1, 1.85, 2.6, 0.08, 0.62, 0.8, glass);
+  m.box(0, 0.5, 3.5, 2.35, 0.4, 0.15, dark); for (const s of [1, -1]) m.box(s * 0.85, 0.95, 3.5, 0.32, 0.22, 0.05, tint('#f6f1da'));
+  m.box(0, 0.95, -1.35, 2.45, 0.12, 4.9, bed);
+  for (const s of [1, -1]) { m.box(s * 1.2, 1.05, -1.35, 0.08, 1.05, 4.9, bed); for (let i = 0; i < 5; i++) m.box(s * 1.26, 1.0, -3.5 + i * 1.08, 0.07, 1.1, 0.1, tint('#6f7472')); }
+  m.box(0, 1.05, 1.08, 2.45, 1.3, 0.1, bed); m.box(0, 1.05, -3.78, 2.45, 1.0, 0.08, bed); m.box(0, 1.05, -1.35, 2.3, 0.75, 4.6, tint('#a09482'), { taper: 0.6, skip: 'd' });
+  for (const s of [1, -1]) for (const z of [2.45, -1.5, -2.65]) m.tube([s * 0.78, 0.5, z], [s * 1.18, 0.5, z], 0.5, 0.5, 10, tint('#1b1c1d'), { capA: true, capB: true });
+  m.box(0, 0.62, 3.59, 0.62, 0.14, 0.02, tint('#f1f0ea')); m.box(0, 0.62, -3.84, 0.62, 0.14, 0.02, tint('#f1f0ea'));
+  return group('kamyon', m);
+}

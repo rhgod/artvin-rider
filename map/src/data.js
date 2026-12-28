@@ -2,6 +2,9 @@
 const CH = 500, BIN = 20;
 export const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
+/** Yolun i noktasındaki eğriliği (1/m); + sağa, - sola döner. */
+export const bend = (p, i) => { const a = p[Math.max(0, i - 3)], b = p[i], c = p[Math.min(p.length - 1, i + 3)], u = [b[0] - a[0], b[2] - a[2]], v = [c[0] - b[0], c[2] - b[2]], l = Math.hypot(...u), m = Math.hypot(...v); return l && m ? Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]) / ((l + m) / 2) : 0; };
+
 export async function loadMapData(base = './data/') {
   const get = async (name, kind, left = 3) => {
     try { const r = await fetch(base + name); if (!r.ok) throw new Error(name + ' ' + r.status); return await r[kind](); }
@@ -42,21 +45,23 @@ export function createMapData(meta, bin) {
   let made = null;
   function barriers() {
     if (made) return made;
-    // Uçurum tarafında, ama yer yer yok (oyunun riski burada)
+    // Uçurum tarafında. Kentte çoğunlukla var; vadi yolunda (r.wild) gerçekte olduğu gibi yalnız köprü başlarında ve bazı dış virajlarda
+  const ends = bridges.flatMap(b => [b.pts[0], b.pts.at(-1)]);
   const rails = [], blocks = [], poles = [], center = meta.landmarks.center;
-  const roadSeg = []; for (const r of meta.roads) if (r.kind !== 'tunnel') for (let i = 0; i < r.pts.length; i++) roadSeg.push([r.pts[i][0], r.pts[i][2], r.half, r]);
+  const roadSeg = []; for (const r of meta.roads) if (r.kind !== 'tunnel') for (let i = 0; i < r.pts.length; i++) roadSeg.push([r.pts[i][0], r.pts[i][2], r.half + (r.pts[i][3] ?? 0), r]);
   const rh = new Map(); for (const s of roadSeg) { const k = Math.floor(s[0] / 20) + ',' + Math.floor(s[1] / 20); (rh.get(k) ?? rh.set(k, []).get(k)).push(s); }
   const onOther = (x, z, r) => { const i = Math.floor(x / 20), j = Math.floor(z / 20); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const s of rh.get((i + a) + ',' + (j + b)) ?? []) if (Math.hypot(s[0] - x, s[1] - z) < s[2] + (s[3] === r ? .1 : 1.5)) return true; return false; };
   for (const r of meta.roads) if (r.kind === 'road') {
     let acc = 0, dist = 0; for (let i = 1; i < r.pts.length; i++) {
-      const a = r.pts[i - 1], b = r.pts[i], L = Math.hypot(b[0] - a[0], b[2] - a[2]), ux = (b[0] - a[0]) / L, uz = (b[2] - a[2]) / L, slope = Math.atan2(b[1] - a[1], L);
+      const a = r.pts[i - 1], b = r.pts[i], L = Math.hypot(b[0] - a[0], b[2] - a[2]), ux = (b[0] - a[0]) / L, uz = (b[2] - a[2]) / L, slope = Math.atan2(b[1] - a[1], L), half = r.half + Math.max(a[3] ?? 0, b[3] ?? 0), turn = bend(r.pts, i);
+      const guard = s => !r.wild ? (r.half > 3.5 ? .85 : .4) : ends.some(e => Math.hypot(e[0] - a[0], e[2] - a[2]) < 45) ? 1 : Math.abs(turn) > 1 / 70 && s === -Math.sign(turn) ? .55 : .07;
       for (; acc < L; acc += 4) {
         const f = acc / L, x = a[0] + ux * acc, z = a[2] + uz * acc, y = a[1] + (b[1] - a[1]) * f; dist += 4;
         for (const s of [-1, 1]) {
-          const px = x - uz * s * (r.half + .75), pz = z + ux * s * (r.half + .75), down = hit(x - uz * s * (r.half + 9), z + ux * s * (r.half + 9)); if (!down) continue;
-          const gy = hit(px, pz)?.y; if (gy === undefined || Math.abs(gy - y) > 1.2 || onOther(px, pz, r)) continue;
+          const px = x - uz * s * (half + .75), pz = z + ux * s * (half + .75), down = hit(x - uz * s * (half + 9), z + ux * s * (half + 9)); if (!down) continue;
+          const g = hit(px, pz), gy = g?.y; if (gy === undefined || g.surface === 'asphalt' || Math.abs(gy - y) > 1.2 || onOther(px, pz, r)) continue;
           const ry = Math.atan2(-uz, ux) + (s > 0 ? Math.PI : 0), part = hash(Math.floor(dist / 72) + s * 7, r.pts[0][0]);
-          if (y - down.y > 2.5 && part < (r.half > 3.5 ? .85 : .55)) (part < .16 ? blocks : rails).push([px, gy, pz, 1, ry, s > 0 ? -slope : slope]), part < .16 && blocks.push([px + ux * 2, gy + Math.tan(slope) * 2, pz + uz * 2, 1, ry, s > 0 ? -slope : slope]);
+          if (y - down.y > 2.5 && part < guard(s)) (part < .16 && !r.wild ? blocks : rails).push([px, gy, pz, 1, ry, s > 0 ? -slope : slope]), part < .16 && !r.wild && blocks.push([px + ux * 2, gy + Math.tan(slope) * 2, pz + uz * 2, 1, ry, s > 0 ? -slope : slope]);
           else if (s > 0 && dist % 36 === 0 && Math.hypot(x - center[0], z - center[2]) < 1100) poles.push([px, gy, pz, 1, ry]);
         }
       }

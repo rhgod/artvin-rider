@@ -257,7 +257,7 @@ function warningSymbol(g, type, x, y, s) {
   else if (type === 'rocks') { g.beginPath(); for (const [i, j] of [[-.42, .42], [-.42, -.2], [-.22, -.12], [-.12, .14], [.02, .2], [.08, .42]]) g.lineTo(x + i * s, y + j * s); g.fill(); for (const [i, j, r] of [[.05, -.12, .09], [.2, .08, .08], [.3, .33, .1], [-.05, -.3, .06]]) { g.beginPath(); g.arc(x + i * s, y + j * s, r * s, 0, 7); g.fill(); } }
   else { g.beginPath(); g.moveTo(x - s * .1, y - s * .42); g.lineTo(x + s * .1, y - s * .42); g.lineTo(x + s * .05, y + s * .16); g.lineTo(x - s * .05, y + s * .16); g.fill(); g.beginPath(); g.arc(x, y + s * .34, s * .09, 0, 7); g.fill(); }
 }
-// lines: strings. For 'direction' a line may be '← Ardahan 42' or { text, km, arrow: 'left'|'right'|'up' }.
+// lines: strings. For 'direction' a line may be '← Ardahan 42' or { text, km, arrow: 'left'|'right'|'up', box: true = kahverengi kutu }.
 // For 'warning' the lines go on the plate below the triangle; symbol: '!' | 'bend-left' | 'bend-right' | 'rocks' (guessed from the text when absent).
 export function createSign(lines, { kind = 'town', symbol } = {}) {
   lines = (Array.isArray(lines) ? lines : [lines]).filter(q => q !== undefined && q !== null && q !== '');
@@ -281,7 +281,7 @@ export function createSign(lines, { kind = 'town', symbol } = {}) {
     w = Math.max(kind === 'route' ? .9 : 1.3, ...rows.map((q, i) => meas(q.text, sz(i)))) + (kind === 'direction' ? aw + kw : 0) + pad * 2; const rh = rows.map((_, i) => sz(i) * 1.42); h = rh.reduce((x, y) => x + y, 0) + pad * (kind === 'route' ? 1 : 1.3); y0 = Math.max(1.05, 2.25 - h);
     draw = () => {
       const W = w * PX, H = h * PX; g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = '#f7f7f2'; g.lineWidth = 6; rounded(g, 9, 9, W - 18, H - 18, 16); g.stroke(); g.fillStyle = '#f7f7f2'; g.textBaseline = 'middle'; let y = (h - rh.reduce((p, q) => p + q, 0)) / 2;
-      rows.forEach((q, i) => { const c = (y + rh[i] / 2) * PX; g.font = font(sz(i)); if (kind === 'direction') { const right = q.arrow === 'right'; if (q.arrow) arrow(g, right ? W - (pad + size * .5) * PX : (pad + size * .5) * PX, c, size * PX, q.arrow); const l = pad + (any && !right ? aw : 0); g.textAlign = 'left'; g.fillText(q.text, l * PX, c + 4); if (q.km) { g.textAlign = 'right'; g.fillText(q.km, W - (pad + (right ? aw : 0)) * PX, c + 4); } } else { g.textAlign = 'center'; g.fillText(q.text, W / 2, c + 4); } y += rh[i]; });
+      rows.forEach((q, i) => { const c = (y + rh[i] / 2) * PX; if (q.box) { g.fillStyle = SIGN.brown; g.fillRect((pad * .55) * PX, c - rh[i] * .46 * PX, W - pad * 1.1 * PX, rh[i] * .92 * PX); g.fillStyle = '#f7f7f2'; } g.font = font(sz(i)); if (kind === 'direction') { const right = q.arrow === 'right'; if (q.arrow) arrow(g, right ? W - (pad + size * .5) * PX : (pad + size * .5) * PX, c, size * PX, q.arrow); const l = pad + (any && !right ? aw : 0); g.textAlign = 'left'; g.fillText(q.text, l * PX, c + 4); if (q.km) { g.textAlign = 'right'; g.fillText(q.km, W - (pad + (right ? aw : 0)) * PX, c + 4); } } else { g.textAlign = 'center'; g.fillText(q.text, W / 2, c + 4); } y += rh[i]; });
     };
     b.box(0, y0 + h / 2, -.025, w, h, .04, BACK);
     for (const x of kind === 'route' ? [0] : [-w * .3, w * .3]) b.turn(x, -.085, [[-.6, .04], [y0 + h - .06, .04]], 6, POST);

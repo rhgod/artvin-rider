@@ -1,11 +1,12 @@
 // Artvin haritasını yükler. Birim metre, Y yukarı, x doğu, z güney.
 import * as THREE from 'three';
-import { loadMapData, hash } from './data.js';
+import { loadMapData, hash, bend } from './data.js';
 import { createTrack } from './track.js';
 import { PALETTE } from './palette.js';
 import * as Props from './props.js';
 import { buildTown } from './buildings.js';
 import * as LM from './landmarks.js';
+import { createShopSigns } from './shop-signs.js';
 
 const CH = 500;
 
@@ -36,7 +37,8 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
   // --- Dereler ---
   {
     const p = []; for (const r of meta.rivers) for (let i = 1; i < r.pts.length; i++) {
-      const e = k => { const a = r.pts[Math.max(0, k - 1)], b = r.pts[Math.min(r.pts.length - 1, k + 1)], q = r.pts[k], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, w = r.half + 1.6; return [[q[0] - (b[2] - a[2]) / l * w, q[1], q[2] + (b[0] - a[0]) / l * w], [q[0] + (b[2] - a[2]) / l * w, q[1], q[2] - (b[0] - a[0]) / l * w]]; };
+      const e = k => { const a = r.pts[Math.max(0, k - 1)], b = r.pts[Math.min(r.pts.length - 1, k + 1)], q = r.pts[k], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, w = r.half > 3 ? r.half * .72 : r.half + .9; // büyük derenin iki yanında çakıl kalır
+        return [[q[0] - (b[2] - a[2]) / l * w, q[1], q[2] + (b[0] - a[0]) / l * w], [q[0] + (b[2] - a[2]) / l * w, q[1], q[2] - (b[0] - a[0]) / l * w]]; };
       const [a, b] = e(i - 1), [c, d] = e(i); p.push(...a, ...c, ...b, ...b, ...c, ...d);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals();
@@ -49,7 +51,7 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
     for (const r of meta.roads) if (r.kind === 'road' && r.surface === 'asphalt' && r.half > 3) for (let i = 1; i < r.pts.length; i++) {
       const a = r.pts[i - 1], b = r.pts[i]; if (i < 3 || i > r.pts.length - 3) continue; // kavşakları boş bırak
       if (i % 2) quad(a, [(a[0] * .4 + b[0] * .6), 0, (a[2] * .4 + b[2] * .6)], 0, .07);
-      if (r.half > 3.5) { quad(a, b, r.half - .3, .07); quad(a, b, -r.half + .3, .07); }
+      const w = r.half + Math.min(a[3] ?? 0, b[3] ?? 0); if (r.half > 3.5 && Math.abs((a[3] ?? 0) - (b[3] ?? 0)) < .7) { quad(a, b, w - .3, .07); quad(a, b, -w + .3, .07); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: PALETTE.roadLine, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.name = 'yol çizgileri'; m.receiveShadow = true; group.add(m);
@@ -57,25 +59,67 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
 
   // --- Örneklenmiş nesneler (parça parça, uzakta gizlenir) ---
   const lod = [], dummy = new THREE.Object3D(), propMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  function scatter(name, geo, items, far, tint = 0) {
+  function scatter(name, geo, items, far, tint = 0, near = 0) {
     const by = new Map(); for (const it of items) { const k = Math.floor((it[0] - X0) / CH) + ',' + Math.floor((it[2] - Z0) / CH); (by.get(k) ?? by.set(k, []).get(k)).push(it); }
     for (const [, l] of by) {
       const m = new THREE.InstancedMesh(geo, propMat, l.length); m.name = name; m.castShadow = true;
       l.forEach(([x, y, z, s = 1, ry = 0, rz = 0], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, ry, rz, 'YXZ'); dummy.scale.setScalar(s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); if (tint) { const v = 1 - tint + 2 * tint * hash(x, z); m.setColorAt(i, new THREE.Color(v, v, v)); } });
-      m.computeBoundingSphere(); lod.push({ m, far, c: m.boundingSphere.center }); group.add(m);
+      m.computeBoundingSphere(); lod.push({ m, near, far, c: m.boundingSphere.center }); group.add(m);
     }
   }
   const tr = new Float32Array(bin, meta.trees.off, meta.trees.n * 5), kinds = [[], [], []];
   for (let i = 0; i < tr.length; i += 5) kinds[tr[i + 4]].push([tr[i], tr[i + 1], tr[i + 2], tr[i + 3], hash(tr[i], tr[i + 2]) * 6.28]);
-  scatter('ladin', Props.createConiferGeometry(), kinds[0], 1800, .14); scatter('yapraklı', Props.createBroadleafGeometry(), kinds[1], 1800, .14);
-  scatter('kavak', (Props.createPoplarGeometry ?? Props.createBroadleafGeometry)(), kinds[2], 1800, .12);
+  // Yakında ayrıntılı model, NEAR'dan sonra üç tür tek ağda 8 üçgenlik ağaç
+  const NEAR = 480;
+  scatter('ladin', Props.createConiferGeometry(), kinds[0], NEAR, .14); scatter('yapraklı', Props.createBroadleafGeometry(), kinds[1], NEAR, .14); scatter('kavak', Props.createPoplarGeometry(), kinds[2], NEAR, .12);
+  {
+    const geo = Props.createFarTreeGeometry(), by = new Map(), shape = [[1, 1, PALETTE.conifer[1]], [1.55, .62, PALETTE.broadleaf[1]], [.62, 1.2, PALETTE.poplar[1]]].map(([w, h, c]) => [w, h, new THREE.Color(c)]), col = new THREE.Color();
+    kinds.forEach((l, k) => l.forEach(t => { const q = Math.floor((t[0] - X0) / CH) + ',' + Math.floor((t[2] - Z0) / CH); (by.get(q) ?? by.set(q, []).get(q)).push([t, shape[k]]); }));
+    for (const [, l] of by) {
+      const m = new THREE.InstancedMesh(geo, propMat, l.length); m.name = 'uzak ağaçlar'; m.visible = false;
+      l.forEach(([[x, y, z, s, ry], [w, h, c]], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, ry, 0); dummy.scale.set(s * w, s * h, s * w); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, col.copy(c).multiplyScalar(.86 + .28 * hash(x, z))); });
+      m.computeBoundingSphere(); lod.push({ m, near: NEAR, far: 2000, c: m.boundingSphere.center }); group.add(m);
+    }
+  }
 
   const { rails, blocks, poles } = data.barriers();
   scatter('oto korkuluk', Props.createGuardrailGeometry(), rails, 900); scatter('beton bariyer', Props.createBarrierGeometry(), blocks, 900); scatter('aydınlatma', Props.createPoleGeometry(), poles, 900);
 
+  // --- Kent çevre yolunun taş kaplı istinat duvarları (yamaç kesilen yerde), üstünde boru korkuluk ---
+  {
+    const p = [], c = [], stones = PALETTE.stone.map(h => new THREE.Color(h).multiplyScalar(.8)), cap = new THREE.Color('#aaa79e'), pipe = new THREE.Color('#4b5a6b');
+    const quad = (a, b, d, e, k) => { for (const v of [a, b, d, a, d, e]) { p.push(...v); c.push(k.r, k.g, k.b); } };
+    for (const r of meta.roads) if (r.wall) for (const s of [-1, 1]) {
+      const at = r.pts.map((q, i) => { const a = r.pts[Math.max(0, i - 1)], b = r.pts[Math.min(r.pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, nx = -(b[2] - a[2]) / l * s, nz = (b[0] - a[0]) / l * s, o = r.half + (q[3] ?? 0) + 1.4, g = d => hit(q[0] + nx * (o + d), q[2] + nz * (o + d)), f = g(.4); if (!f || f.surface === 'asphalt' || [2, 5, 8].some(d => g(d)?.surface === 'asphalt')) return null; return { x: q[0] + nx * o, z: q[2] + nz * o, nx, nz, y: q[1], h: Math.min(11, Math.max(g(2.2)?.y ?? 0, g(4)?.y ?? 0) - q[1]) }; });
+      const ok = at.map(q => q && q.h > 2.4), run = ok.map((v, i) => v && (ok[i - 1] && (ok[i - 2] || ok[i + 1]) || ok[i + 1] && ok[i + 2]));
+      const top = at.map((q, i) => { if (!run[i]) return 0; let h = 0, n = 0; for (let j = i - 2; j <= i + 2; j++) if (run[j]) h += at[j].h, n++; return q.y + h / n + .3; });
+      for (let i = 1; i < at.length; i++) if (run[i] && run[i - 1]) {
+        const A = at[i - 1], B = at[i], P = (u, v, out = 0) => { const lo = A.y + (B.y - A.y) * u - .6, hi = top[i - 1] + (top[i] - top[i - 1]) * u, t = lo + (hi - lo) * v, k = out - v * .35; return [A.x + (B.x - A.x) * u - (A.nx + (B.nx - A.nx) * u) * k, t, A.z + (B.z - A.z) * u - (A.nz + (B.nz - A.nz) * u) * k]; };
+        const rows = Math.max(2, Math.round((top[i] - B.y) / 1.1)), f = (...q) => s > 0 ? quad(...q) : quad(q[1], q[0], q[3], q[2], q[4]);
+        for (let y = 0; y < rows; y++) for (let x = 0; x < 3; x++) { const o = (y % 2) * .16, u0 = Math.max(0, x / 3 - o), u1 = x === 2 ? 1 : (x + 1) / 3 - o; f(P(u0, y / rows), P(u1, y / rows), P(u1, (y + 1) / rows), P(u0, (y + 1) / rows), stones[Math.floor(hash(i * 7 + x, y + A.x) * 3)].clone().multiplyScalar(.88 + .24 * hash(x + i, y * 3 + s))); }
+        const up = (q, d, back) => [q[0], q[1] + d, q[2]], a = P(0, 1), b = P(1, 1), a2 = P(0, 1, -.6), b2 = P(1, 1, -.6); f(a, b, b2, a2, cap);
+        for (const [y0, y1] of [[.5, .57], [.95, 1.03]]) { const m0 = P(0, 1, -.25), m1 = P(1, 1, -.25); quad(up(m0, y0), up(m1, y0), up(m1, y1), up(m0, y1), pipe); }
+        for (const u of [0, .5]) { const m0 = P(u, 1, -.25), m1 = P(u + .012, 1, -.25); quad(m0, m1, up(m1, 1), up(m0, 1), pipe); }
+      }
+    }
+    if (p.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.name = 'istinat duvarları'; m.castShadow = m.receiveShadow = true; group.add(m); }
+  }
+  // --- Yol kenarı: dış virajlarda oklu levhalar, kaya kesiminin dibinde dökülmüş taşlar ---
+  {
+    const arrows = { 1: [], [-1]: [] }, rocks = [], center = meta.landmarks.center;
+    for (const r of meta.roads) if (r.kind === 'road' && r.half > 3.5) for (let i = 4; i < r.pts.length - 4; i++) {
+      const q = r.pts[i], b = r.pts[i + 1], l = Math.hypot(b[0] - q[0], b[2] - q[2]) || 1, ux = (b[0] - q[0]) / l, uz = (b[2] - q[2]) / l, half = r.half + (q[3] ?? 0), k = bend(r.pts, i), side = (s, o) => [q[0] - uz * s * (half + o), q[2] + ux * s * (half + o)];
+      if (Math.abs(k) > 1 / 48 && i % 2 === 0 && Math.hypot(q[0] - center[0], q[2] - center[2]) > 500) { const [x, z] = side(-Math.sign(k), 1.6), g = hit(x, z); if (g && g.surface !== 'asphalt' && Math.abs(g.y - q[1]) < 1.5) arrows[Math.sign(k)].push([x, g.y, z, 1, Math.atan2(-ux, -uz)]); }
+      if (r.wild) for (const s of [-1, 1]) if ((hit(...side(s, 6))?.y ?? 0) - q[1] > 4) for (let n = 0; n < 3; n++) if (hash(i * 3 + n, q[0] + s) < .22) { const [x, z] = side(s, .8 + hash(i, n + s) * 1.6), g = hit(x, z); if (g && g.surface !== 'asphalt') rocks.push([x, g.y - .1, z, .22 + hash(z, x) ** 2 * .6, hash(x, n) * 6]); }
+    }
+    for (const d of [1, -1]) scatter('viraj levhası', Props.createChevronGeometry(d), arrows[d], 700);
+    scatter('dökülen taş', Props.createRockGeometry(), rocks, 500, .1);
+  }
+
   // --- Binalar ve simge yapılar ---
   const put = (o, x, z, ry = 0, dy = 0) => { o.position.set(x, (hit(x, z)?.y ?? 0) + dy, z); o.rotation.y = ry; group.add(o); return o; };
   const town = buildTown(meta.buildings); town.name = 'binalar'; group.add(town);
+  if (meta.signs?.length) group.add(createShopSigns(meta.signs));
   for (const b of meta.buildings) if (b.k === 1) {
     // en uzun kenara göre hizala
     let best = [0, 0]; b.p.forEach((p, i) => { const q = b.p[(i + 1) % b.p.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > best[0]) best = [l, Math.atan2(-(q[1] - p[1]), q[0] - p[0])]; });
@@ -93,7 +137,7 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
     /** Rota başlangıcı: konum + bakış açısı (rotation.y, ileri = +Z). */
     spawn(id = 'savsat') { const p = meta.routes.find(r => r.id === id).points, a = p[4], b = p[7]; return { position: [a[0], a[1] + .6, a[2]], heading: Math.atan2(b[0] - a[0], b[2] - a[2]) }; },
     /** Her karede çağır: uzaktaki ağaçları gizler. */
-    update(cam) { for (const l of lod) l.m.visible = l.c.distanceTo(cam.position) < l.far; },
+    update(cam) { for (const l of lod) { const d = l.c.distanceTo(cam.position); l.m.visible = d >= l.near && d < l.far; } },
   };
   decorate(map, L); return map;
 }
@@ -103,9 +147,17 @@ function decorate(map, L) {
   const { group, put, routes, hit } = map, main = routes[0].points;
   const nearest = q => main.reduce((m, p, i) => { const d = Math.hypot(p[0] - q[0], p[2] - q[2]); return d < m[1] ? [i, d] : m; }, [0, 1e9]);
   const sign = (i, lines, kind, dir = 1) => { i = Math.max(1, Math.min(main.length - 2, i)); const a = main[i], b = main[i + dir], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, o = a[3] + 2.1, x = a[0] - (b[2] - a[2]) / l * o, z = a[2] + (b[0] - a[0]) / l * o; put(LM.createSign(lines, { kind }), x, z, Math.atan2(a[0] - b[0], a[2] - b[2])); };
-  const ic = nearest(L.center)[0]; sign(ic - 60, ['ŞAVŞAT'], 'town'); sign(ic + 70, ['ARTVİN', 'ARDANUÇ'], 'direction');
-  if (L.castle) sign(nearest(L.castle)[0] - 30, ['ŞAVŞAT KALESİ'], 'brown');
-  for (const p of map.meta.places) if (p.kind === 'village') { const [i, d] = nearest(p.at); if (d < 120) sign(i - 25, [p.name.toLocaleUpperCase('tr')], 'town'); }
+  // Yalnızca gerçekte görülen levha metinleri (docs/artvin-referans.md, bölüm 3)
+  const at = (lat, lon) => nearest([(lon - 42.3569) * 83600, 0, (41.2525 - lat) * 111195])[0];
+  sign(at(41.2557, 42.3355), ['↑ Ardahan', '↑ Kars'], 'direction', -1);
+  sign(at(41.2589, 42.3214), [{ text: 'Karagöl', arrow: 'right', box: true }, { text: 'Veliköy', arrow: 'right' }], 'direction');
+  sign(at(41.2691, 42.2815), ['Bahçecik'], 'town');
+  sign(at(41.2838, 42.2317) - 6, ['← Artvin', '← Rize', '← Trabzon', 'Meydancık →'], 'direction');
+  // Geniş ceplerde bekleyen kamyonlar
+  for (const [lat, lon, colour, side] of [[41.2589, 42.3206, '#b5402f', 1], [41.25895, 42.3202, '#d8d5cb', 1], [41.2838, 42.2322, '#2f6a9a', 1]]) {
+    const i = Math.min(main.length - 3, at(lat, lon)), a = main[i], b = main[i + 1], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, spot = [side, -side].map(s => { const o = a[3] + 2.6, x = a[0] - (b[2] - a[2]) / l * o * s, z = a[2] + (b[0] - a[0]) / l * o * s; return { x, z, s, d: Math.abs((hit(x, z)?.y ?? 1e4) - a[1]) }; }).sort((p, q) => p.d - q.d)[0];
+    if (spot.d < 1.6) put(Props.createTruck(colour), spot.x, spot.z, Math.atan2((b[0] - a[0]) * spot.s, (b[2] - a[2]) * spot.s));
+  }
   // Çayırlarda inekler, ot yığınları ve arı kovanları
   const free = (x, z, m) => !map.roads.some(q => q.pts.some(p => Math.abs(p[0] - x) < m && Math.abs(p[2] - z) < m));
   const hay = Props.createHayGeometry(), hive = Props.createBeehiveGeometry(), mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });

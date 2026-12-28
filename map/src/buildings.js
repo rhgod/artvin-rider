@@ -212,7 +212,7 @@ function addBuilding(walls, detail, roofs, b, id, blocked) {
   const band = wall.clone().lerp(tint(P.facades[2]), 0.5), sill = tint('#eceae3');
   const rows = Math.max(1, Math.floor((b.hi - b.lo - 0.6) / STOREY)), ySplit = b.hi - rows * STOREY;
   const len = p.map((q, i) => { const c = p[(i + 1) % p.length]; return Math.hypot(c[0] - q[0], c[1] - q[1]); });
-  const longest = len.indexOf(Math.max(...len)), shop = !house && rows >= 3 && rnd(21) < 0.55;
+  const longest = len.indexOf(Math.max(...len)), shop = b.s ? rows >= 2 : !house && rows >= 3 && rnd(21) < 0.55;
   const awning = tint(P.awnings[Math.floor(rnd(22) * P.awnings.length)]);
   const banded = !house && rnd(23) < 0.4, framed = rnd(24) < 0.5;
   p.forEach((q, i) => {

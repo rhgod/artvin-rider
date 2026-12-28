@@ -5,7 +5,8 @@ import Delaunator from 'delaunator';
 import CtMod from '@kninnug/constrainautor';
 import ClipperLib from 'clipper-lib';
 import { BBOX, toXZ, dem, cover } from './geo.mjs';
-import { ROUTES, DETAIL, RIVERS, TOWN, LANDMARKS } from './config.mjs';
+import { ROUTES, DETAIL, RIVERS, TOWN, LANDMARKS, VALLEY } from './config.mjs';
+import { PLACES } from './places.mjs';
 const Constrainautor = CtMod.default ?? CtMod;
 const osm = JSON.parse(fs.readFileSync(new URL('../data-src/osm.json', import.meta.url))).elements;
 let seed = 8; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -70,6 +71,7 @@ function ground(x, z) { // DEM + dere yatağı
 }
 
 // Kavşaklar arası zincirler
+const VX = toXZ(...VALLEY)[0]; // vadi yolunun başladığı x
 const E = {}; // kenar listesi
 for (const w of ways) for (let i = 1; i < w.nodes.length; i++) {
   const a = String(w.nodes[i - 1]), b = String(w.nodes[i]); if (a === b) continue;
@@ -77,7 +79,7 @@ for (const w of ways) for (let i = 1; i < w.nodes.length; i++) {
   const dr = Math.max(DR(...P[a]), DR(...P[b])), minor = !main(w), rt = onRoute.has([a, b].sort().join());
   if (!rt && dr > (minor ? inTownR(...P[a]) ? 700 : 350 : DETAIL)) continue;
   const kind = w.tags.tunnel ? 'tunnel' : w.tags.bridge ? 'bridge' : 'road';
-  const e = { a, b, kind, half: HALF[cls(w.tags)], name: w.tags.name ?? '', cls: cls(w.tags), surface: /gravel|ground|unpaved|dirt|compacted/.test(w.tags.surface ?? '') ? 'gravel' : 'asphalt', done: false };
+  const e = { a, b, kind, half: cls(w.tags) === 'primary' && (P[a][0] + P[b][0]) / 2 < VX ? 3.6 : HALF[cls(w.tags)], name: w.tags.name ?? '', cls: cls(w.tags), surface: /gravel|ground|unpaved|dirt|compacted/.test(w.tags.surface ?? '') ? 'gravel' : 'asphalt', done: false };
   (E[a] ??= []).push(e); (E[b] ??= []).push(e);
 }
 const key = e => e.kind + e.half + e.surface;
@@ -105,6 +107,24 @@ for (const c of chains) {
   if (c.kind === 'tunnel') c.n.forEach((k, i) => { if (i && i < c.n.length - 1 || c.kind === 'tunnel') nodes[k].w = .02; });
   c.len = L;
 }
+// Rotaların düğüm sırası: [{ k: düğüm, c: zincir }]
+for (const r of ROUTES) {
+  const o = r.seq = []; let i = 0; const ids = r.nodes.map(String);
+  while (i < ids.length - 1) {
+    let best = null; for (const c of chains) for (const rev of [0, 1]) { const q = rev ? [...c.ids].reverse() : c.ids; const s = q.indexOf(ids[i]); if (s < 0 || q[s + 1] !== ids[i + 1]) continue; let k = 1; while (i + k < ids.length && q[s + k] === ids[i + k]) k++; best = { c, rev, s, n: k - 1, len: q.length }; }
+    if (!best) throw new Error('zincir yok'); const pp = best.rev ? [...best.c.n].reverse() : best.c.n;
+    const A = P[ids[i]], B = P[ids[i + best.n]], cl = q => { let m = 0, d = 1e9; pp.forEach((k, j) => { const t = hyp(nodes[k].x - q[0], nodes[k].z - q[1]); if (t < d) d = t, m = j; }); return m; };
+    const ia = best.s === 0 ? 0 : cl(A), ib = best.s + best.n === best.len - 1 ? pp.length - 1 : cl(B);
+    pp.slice(o.length ? ia + 1 : ia, ib + 1).forEach(k => o.push({ k, c: best.c })); i += best.n;
+  }
+}
+// Keskin dönüşlerde asfalt genişler (firketeler gerçekte de geniş)
+for (const r of ROUTES) {
+  const q = r.seq.map(s => nodes[s.k]), lock = q.map(() => false);
+  r.seq.forEach((s, i) => { if (s.c.kind !== 'road' || i < 3 || i > q.length - 4) for (let j = i - 1; j <= i + 1; j++) lock[j] = true; });
+  const rad = i => { const [a, b, c] = [q[i - 2], q[i], q[i + 2]]; if (!a || !c) return 1e9; const A = hyp(a.x - b.x, a.z - b.z), B = hyp(b.x - c.x, b.z - c.z), C = hyp(a.x - c.x, a.z - c.z), s = Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)); return s < 1e-6 ? 1e9 : A * B * C / (2 * s); };
+  for (let i = 2; i < q.length - 2; i++) if (!lock[i] && rad(i) < 24) for (let j = i - 5; j <= i + 5; j++) if (q[j] && !lock[j]) q[j].ex = Math.max(q[j].ex ?? 0, (rad(i) < 10 ? 3 : 1.8) * Math.min(1, (6 - Math.abs(i - j)) / 3) * clamp((24 - rad(i)) / 8, 0, 1));
+}
 // Yol boyu yükseklik profili: DEM'e yakın ama pürüzsüz
 for (const n of nodes) { n.d = dem(n.x, n.z); const rv = riverNear(n.x, n.z); if (rv && rv.d < 30) n.d = Math.max(n.d, rv.y + (rv.w > 3 ? 4.5 : 2) - Math.max(0, rv.d - 8) * .15); n.y = n.d; }
 for (let it = 0; it < 4000; it++) for (const n of nodes) { let s = 0; for (const k of n.nb) s += nodes[k].y; const K = 70; n.y = (n.w * n.d + K * s) / (n.w + K * n.nb.length); }
@@ -117,8 +137,10 @@ for (const r of ROUTES) for (let i = 1; i < r.nodes.length - 1; i++) {
   const J = nodes[k], y = J.y; for (const n of nodes) { const d = hyp(n.x - J.x, n.z - J.z); if (d < 46 && Math.abs(n.y - y) < 9) { const t = clamp((d - 18) / 28, 0, 1); n.y = y + (n.y - y) * t * t * (3 - 2 * t); if (d <= 18) n.flat = true; } }
 }
 for (let it = 0; it < 6000; it++) for (const c of chains) if (c.kind !== 'tunnel') for (let i = 1; i < c.n.length; i++) { const a = nodes[c.n[i - 1]], b = nodes[c.n[i]], m = MAXG * hyp(a.x - b.x, a.z - b.z), d = b.y - a.y; if (Math.abs(d) <= m || a.flat && b.flat) continue; const f = (Math.abs(d) - m) * Math.sign(d); if (a.flat) b.y -= f; else if (b.flat) a.y += f; else { a.y += f / 2; b.y -= f / 2; } }
+// Tepe ve çukurlar yumuşar: düşey eğri yarıçapı en az 260 m (araba düz yolda havalanmasın)
+for (const r of ROUTES) { const q = r.seq.map(s => nodes[s.k]); for (let it = 0; it < 3000; it++) { let any = false; for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i], m = MAXG * hyp(a.x - b.x, a.z - b.z), d = b.y - a.y; if (Math.abs(d) > m + .002) { const f = (Math.abs(d) - m) / 2 * Math.sign(d); a.y += f; b.y -= f; any = true; } } for (let i = 1; i < q.length - 1; i++) { const [a, b, c] = [q[i - 1], q[i], q[i + 1]], l1 = hyp(b.x - a.x, b.z - a.z) || 1, l2 = hyp(c.x - b.x, c.z - b.z) || 1, e = a.y + (c.y - a.y) * l1 / (l1 + l2) - b.y, lim = l1 * l2 / 520; if (Math.abs(e) <= lim) continue; any = true; const m = (Math.abs(e) - lim) * Math.sign(e) * .5; b.y += m; a.y -= m / 2; c.y -= m / 2; } if (!any) break; } }
 // Yan yollar kavşakta ana rotanın kotuna oturur
-for (const c of chains) { c.route = onRoute.has([c.ids[0], c.ids[1]].sort().join()); if (c.route) c.n.forEach(k => nodes[k].fix = true); }
+for (const c of chains) { c.route = onRoute.has([c.ids[0], c.ids[1]].sort().join()); const mx = c.n.reduce((s, k) => s + nodes[k].x, 0) / c.n.length; c.wall = c.cls === 'primary' && mx > VX && mx < 700; c.wild = (c.route || c.cls === 'primary') && mx < VX; if (c.route) c.n.forEach(k => nodes[k].fix = true); }
 {
   const rs = chains.filter(c => c.route).flatMap(c => c.n.slice(1).map((k, i) => [nodes[c.n[i]], nodes[k], c.half]));
   for (const c of chains) if (!c.route) for (const k of c.n) { const n = nodes[k]; if (n.fix) continue; for (const [a, b, h] of rs) { if (Math.abs(a.x - n.x) > 25 || Math.abs(a.z - n.z) > 25) continue; const dx = b.x - a.x, dz = b.z - a.z, t = clamp(((n.x - a.x) * dx + (n.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = hyp(n.x - a.x - dx * t, n.z - a.z - dz * t); const y = a.y + (b.y - a.y) * t; if (d < h + 3.5 && Math.abs(y - n.y) < 7 && d < (n.pd ?? 1e9)) n.pd = d, n.pin = y; } }
@@ -134,7 +156,7 @@ const CELL = 40, hash = new Map();
 const segs = [];
 const bsegs = []; for (const c of chains) if (c.kind === 'bridge') for (let i = 1; i < c.n.length; i++) bsegs.push([nodes[c.n[i - 1]], nodes[c.n[i]], c.half]);
 for (const c of chains) if (c.kind === 'road') for (let i = 1; i < c.n.length; i++) {
-  const a = nodes[c.n[i - 1]], b = nodes[c.n[i]], s = { a, b, h: c.half, c }; segs.push(s);
+  const a = nodes[c.n[i - 1]], b = nodes[c.n[i]], s = { a, b, h: c.half + ((a.ex ?? 0) + (b.ex ?? 0)) / 2, c }; segs.push(s);
   const k = Math.floor((a.x + b.x) / 2 / CELL) + ',' + Math.floor((a.z + b.z) / 2 / CELL); (hash.get(k) ?? hash.set(k, []).get(k)).push(s);
 }
 const FAR = 100;
@@ -156,7 +178,7 @@ function height(x, z, near = roadsNear(x, z)) {
   }
   const pr = q => q.raw - (q.s.c.route && q.raw <= SH ? 1000 : 0);
   near.sort((a, b) => pr(b) - pr(a));
-  for (const r of near) { const d = Math.max(0, r.d - SH); h = clamp(h, r.y - 1.05 * d, r.y + 1.7 * d); }
+  for (const r of near) { const d = Math.max(0, r.d - SH); h = clamp(h, r.y - (r.s.c.wild ? 1.6 : 1.05) * d, r.y + (r.s.c.wall ? Math.max(1.7 * d, Math.min(6 * d, 9)) : (r.s.c.wild ? 2.3 : 1.7) * d)); }
   for (const [a, b, w] of bsegs) { // yol ucu tabliyenin üstüne taşmasın
     if (Math.abs(a.x - x) > 160 || Math.abs(a.z - z) > 160) continue; const dx = b.x - a.x, dz = b.z - a.z, t = ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1);
     if (t > .02 && t < .98 && Math.abs((x - a.x) * dz - (z - a.z) * dx) / hyp(dx, dz) < w + 1.4) h = Math.min(h, a.y + (b.y - a.y) * t - .25);
@@ -168,7 +190,7 @@ function height(x, z, near = roadsNear(x, z)) {
 const S = 100, cp = (x, z) => ({ X: Math.round(x * S), Y: Math.round(z * S) });
 const { Clipper, ClipperOffset, JoinType, EndType, ClipType, PolyType, PolyFillType } = ClipperLib;
 function area(extra) {
-  const groups = {}; for (const c of chains) if (c.kind === 'road') (groups[c.half] ??= []).push(c.n.map(i => cp(nodes[i].x, nodes[i].z)));
+  const groups = {}; for (const c of chains) if (c.kind === 'road') { (groups[c.half] ??= []).push(c.n.map(i => cp(nodes[i].x, nodes[i].z))); for (let i = 1; i < c.n.length; i++) { const a = nodes[c.n[i - 1]], b = nodes[c.n[i]], e = ((a.ex ?? 0) + (b.ex ?? 0)) / 2; if (e > .05) (groups[(c.half + e).toFixed(2)] ??= []).push([cp(a.x, a.z), cp(b.x, b.z)]); } }
   const u = new Clipper();
   for (const h in groups) { const o = new ClipperOffset(2, 12), r = []; o.AddPaths(groups[h], JoinType.jtRound, EndType.etOpenRound); o.Execute(r, (+h + extra) * S); u.AddPaths(r, PolyType.ptSubject, true); }
   const out = []; u.Execute(ClipType.ctUnion, out, PolyFillType.pftNonZero, PolyFillType.pftNonZero);
@@ -256,6 +278,39 @@ for (const e of osm) if (e.type === 'way' && e.tags?.building && e.geometry.leng
 const real = buildings.length;
 // OSM'de çizilmemiş evler: yalnızca gerçek yerleşim alanlarının içine, yola bakacak şekilde tamamlanır
 const taken = buildings.map(b => [b.p.reduce((a, q) => a + q[0], 0) / b.p.length, b.p.reduce((a, q) => a + q[1], 0) / b.p.length, 11]);
+// Adı bilinen yerler: üstünde/yanında bina yoksa yola bakan bir bina konur (yeri gerçek, biçimi tahmin)
+const SIZE = { hastane: [34, 15, 5], okul: [26, 13, 3], resmi: [20, 13, 3], saglik: [16, 12, 2], itfaiye: [18, 12, 2], akaryakit: [12, 9, 1], otel: [16, 12, 5] };
+const pdist = (p, x, z) => { let d = 1e9; p.forEach((a, i) => { const b = p[(i + 1) % p.length], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); d = Math.min(d, hyp(x - a[0] - dx * t, z - a[1] - dz * t)); }); let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c ? 0 : d; };
+const homes = [], shopY = [];
+for (const [name, type, lat, lon, src] of PLACES) {
+  const [x, z] = toXZ(lat, lon), cand = buildings.map((b, i) => [pdist(b.p, x, z), i]).filter(([, i]) => type === 'cami' ? buildings[i].k === 1 : buildings[i].k !== 1).sort((a, b) => a[0] - b[0]), full = i => homes.filter(h => h.b === i).length;
+  let b = cand.find(([d, i]) => d < (type === 'cami' ? 30 : 7) && (type === 'cami' || !full(i) || full(i) < 3 && !SIZE[type]))?.[1];
+  if (b === undefined && type !== 'cami') {
+    const [w, d, lv] = SIZE[type] ?? [11, 10, 4], R = hyp(w, d) / 2; let best = null;
+    for (const s of segs) { const mx = (s.a.x + s.b.x) / 2, mz = (s.a.z + s.b.z) / 2; if (hyp(mx - x, mz - z) > 75) continue; const L = hyp(s.b.x - s.a.x, s.b.z - s.a.z) || 1, ux = (s.b.x - s.a.x) / L, uz = (s.b.z - s.a.z) / L;
+      for (const sd of [-1, 1]) for (const g of [2.6, 6]) { const o = s.h + g + d / 2, X = mx - uz * sd * o, Z = mz + ux * sd * o, m = hyp(X - x, Z - z); if (best && m >= best.m) continue;
+        const p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [X + ux * u * w / 2 - uz * v * d / 2, Z + uz * u * w / 2 + ux * v * d / 2]);
+        if (buildings.some(q => pdist(q.p, X, Z) < Math.min(w, d) / 2 + .6 || p.some(c => pdist(q.p, ...c) < .5) || q.p.some(c => pdist(p, ...c) < .5)) || p.some((c, i) => [0, .25, .5, .75].some(f => roadsNear(c[0] + (p[(i + 1) % 4][0] - c[0]) * f, c[1] + (p[(i + 1) % 4][1] - c[1]) * f, 12).some(t => t.raw < 1.6)))) continue; const rv = riverNear(X, Z); if (rv && rv.d < R + 2) continue;
+        const hs = p.map(c => height(...c)); if (Math.max(...hs) - Math.min(...hs) > 9) continue; best = { m, p, hs, X, Z }; } }
+    if (best) { b = buildings.length; const lo = Math.min(...best.hs), top = Math.max(...best.hs); buildings.push({ p: best.p.map(q => q.map(v => +v.toFixed(1))), lo: +(lo - 1).toFixed(1), hi: +((top + lo) / 2 + lv * 3.1 + .6).toFixed(1), k: 0, c: Math.floor(rnd() * 7), fill: 1 }); taken.push([best.X, best.Z, R]); if (best.m > 25) console.log('uzağa kondu', name, best.m.toFixed(0), 'm'); }
+    else b = cand.find(([d, i]) => d < 40 && full(i) < 4)?.[1];
+  }
+  if (b === undefined) { console.log('YER BULUNAMADI', name); continue; } homes.push({ name, type, src, b, x, z });
+}
+// Tabela: binanın yola bakan cephesine; aynı cephede yer kalmazsa bir üst sıraya
+const signs = [];
+for (const h of homes) {
+  const B = buildings[h.b], p = B.p; let best = null;
+  p.forEach((a, i) => { const c = p[(i + 1) % p.length], l = hyp(c[0] - a[0], c[1] - a[1]); if (l < 3.5) return; const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2; let nx = (c[1] - a[1]) / l, nz = -(c[0] - a[0]) / l; if (pdist(p, mx + nx * .3, mz + nz * .3) === 0) nx = -nx, nz = -nz;
+    const rd = roadsNear(mx + nx * 2, mz + nz * 2, 60).reduce((m, r) => { const t = r.raw + (r.s.c.route ? -6 : 0); return t < m ? t : m; }, 60), sc = rd - Math.min(l, 14) * .25; if (!best || sc < best.sc) best = { sc, a, c, l, nx, nz, i }; });
+  if (!best) continue; const big = /hastane|okul|resmi|itfaiye|otel|akaryakit/.test(h.type), hgt = big ? 1.4 : 1.15, w = Math.min(best.l - .5, Math.max(4, h.name.length * hgt * .5 + .8)), ux = (best.c[0] - best.a[0]) / best.l, uz = (best.c[1] - best.a[1]) / best.l;
+  let t = clamp((h.x - best.a[0]) * ux + (h.z - best.a[1]) * uz, w / 2 + .2, best.l - w / 2 - .2); const mid = [(best.a[0] + best.c[0]) / 2 + best.nx, (best.a[1] + best.c[1]) / 2 + best.nz], g = Math.max(height(...mid), B.lo + .5); let row = 0;
+  const same = signs.filter(s => s.b === h.b && s.e === best.i); for (; row < 5; row++) { const free = q => !same.some(s => s.row === row && Math.abs(s.t - q) < (s.w + w) / 2 + .3), opt = [t]; for (let q = w / 2 + .2; q <= best.l - w / 2 - .2; q += .5) opt.push(q); const f = opt.filter(free).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0]; if (f !== undefined) { t = f; break; } }
+  const split = B.hi - Math.max(1, Math.floor((B.hi - B.lo - .6) / 3.1)) * 3.1; // zemin kat tabanı (buildings.js ile aynı): tabela tentenin üstünde
+  const y = Math.min(Math.max(g + 2.9, split + 3.15 + hgt / 2) + row * (hgt + .2), B.hi - .5); if (/lokanta|market|dukkan|eczane|banka/.test(h.type)) B.s = 1;
+  signs.push({ b: h.b, e: best.i, row, t, w, n: h.name, k: h.type, s: h.src, h: hgt, at: [best.a[0] + ux * t + best.nx * .3, y, best.a[1] + uz * t + best.nz * .3], ry: Math.atan2(best.nx, best.nz) });
+}
+console.log('tabela', signs.length, '/', PLACES.length);
 for (const c of chains) if (c.kind === 'road') for (let i = 1; i < c.n.length - 1; i++) for (const sd of [-1, 1]) {
   const a = nodes[c.n[i]], b = nodes[c.n[i + 1]], L = hyp(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
   for (const row of [0, 1]) {
@@ -305,23 +360,15 @@ for (const [k, ts] of chunks) {
 const treeOff = put(new Float32Array(trees));
 fs.writeFileSync(new URL('../public/data/terrain.bin', import.meta.url), Buffer.concat(bufs));
 const r1 = v => +v.toFixed(2);
-const roads = chains.map(c => ({ name: c.name, cls: c.cls, kind: c.kind, half: c.half, surface: c.surface, pts: c.n.map(i => [r1(nodes[i].x), r1(nodes[i].y), r1(nodes[i].z)]) }));
-// Rotalar: zincirleri sırayla dizerek sürekli çizgi
+const roads = chains.map(c => ({ name: c.name, cls: c.cls, kind: c.kind, half: c.half, surface: c.surface, wall: c.wall || undefined, wild: c.wild || undefined, pts: c.n.map(i => [r1(nodes[i].x), r1(nodes[i].y), r1(nodes[i].z), ...(nodes[i].ex > .05 ? [r1(nodes[i].ex)] : [])]) }));
 const routes = ROUTES.map(r => {
-  const o = []; let i = 0; const ids = r.nodes.map(String);
-  while (i < ids.length - 1) {
-    let best = null; for (const c of chains) for (const rev of [0, 1]) { const q = rev ? [...c.ids].reverse() : c.ids; const s = q.indexOf(ids[i]); if (s < 0 || q[s + 1] !== ids[i + 1]) continue; let k = 1; while (i + k < ids.length && q[s + k] === ids[i + k]) k++; best = { c, rev, s, n: k - 1, len: q.length }; }
-    if (!best) throw new Error('zincir yok'); let pp = best.c.n.map(k => nodes[k]); if (best.rev) pp = [...pp].reverse();
-    const A = P[ids[i]], B = P[ids[i + best.n]], cl = q => { let m = 0, d = 1e9; pp.forEach((p, j) => { const t = hyp(p.x - q[0], p.z - q[1]); if (t < d) d = t, m = j; }); return m; };
-    const ia = best.s === 0 ? 0 : cl(A), ib = best.s + best.n === best.len - 1 ? pp.length - 1 : cl(B);
-    pp.slice(o.length ? ia + 1 : ia, ib + 1).forEach(p => o.push([r1(p.x), r1(p.y), r1(p.z), best.c.half, best.c.surface])); i += best.n;
-  }
+  const o = r.seq.map(({ k, c }) => [r1(nodes[k].x), r1(nodes[k].y), r1(nodes[k].z), r1(c.half + (nodes[k].ex ?? 0)), c.surface]);
   let len = 0; for (let j = 1; j < o.length; j++) len += hyp(o[j][0] - o[j - 1][0], o[j][2] - o[j - 1][2]);
   console.log(r.name, (len / 1000).toFixed(2), 'km', o[0][1], '->', o.at(-1)[1], 'm'); return { id: r.id, name: r.name, length: Math.round(len), points: o };
 });
 const at = (lat, lon) => { const [x, z] = toXZ(lat, lon); return [r1(x), r1(height(x, z)), r1(z)]; };
 fs.writeFileSync(new URL('../public/data/map.json', import.meta.url), JSON.stringify({
-  attribution: '© OpenStreetMap contributors (ODbL) · Copernicus DEM GLO-30 © DLR/Airbus, ESA · ESA WorldCover 2021 (CC BY 4.0)', surfaces: SURF, bounds: [X0, Z0, X1, Z1].map(r1), chunks: head, trees: { off: treeOff, n: trees.length / 5 }, rivers: rivers.map(r => ({ name: r.name, half: r.w, pts: r.q.map(q => [r1(q.x), r1(q.y), r1(q.z)]) })), roads, routes, buildings,
+  attribution: '© OpenStreetMap contributors (ODbL) · Copernicus DEM GLO-30 © DLR/Airbus, ESA · ESA WorldCover 2021 (CC BY 4.0)', surfaces: SURF, bounds: [X0, Z0, X1, Z1].map(r1), chunks: head, trees: { off: treeOff, n: trees.length / 5 }, rivers: rivers.map(r => ({ name: r.name, half: r.w, pts: r.q.map(q => [r1(q.x), r1(q.y), r1(q.z)]) })), roads, routes, buildings, signs: signs.map(s => ({ n: s.n, k: s.k, s: s.s, w: r1(s.w), h: s.h, at: s.at.map(r1), ry: +s.ry.toFixed(3) })),
   landmarks: Object.fromEntries(Object.entries(LANDMARKS).filter(([, q]) => inside(...toXZ(...q), 20)).map(([k, q]) => [k, at(...q)]).map(([k, q]) => [k, k === 'castle' ? [q[0], r1(KALE.y), q[2]] : q])),
   places: osm.filter(e => e.type === 'node' && e.tags?.place && e.tags.name).map(e => ({ name: e.tags.name, kind: e.tags.place, at: at(e.lat, e.lon) })),
 }));

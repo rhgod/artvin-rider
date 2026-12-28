@@ -22,15 +22,15 @@ export const PALETTE = {
     town: ['#969389', '#a09d92', '#8b897f'],
     meadow: ['#789a45', '#83a54f', '#6d8e3e'],
     field: ['#9dad50', '#a8b65c', '#91a247'],
-    shore: ['#a69c8b', '#b1a797', '#9a907f'],
+    shore: ['#b8b2a4', '#aea899', '#c2bcae'],
     scree: ['#94897d', '#9f9488', '#887d72'],
   },
-  water: { borcka: '#7fa898', deriner: '#568a72', stream: '#8fb3ab' },
+  water: { borcka: '#7fa898', deriner: '#568a72', stream: '#8fa39a' },
   sky: '#9cc3de', fog: '#bfd0d4', sunlight: '#fff0d2',
-  // index = building.c: cement, peach, cream, pale green, off-white, ochre, brick
-  facades: ['#a9a69e', '#d9a47c', '#e4d9bd', '#c6ceab', '#dedcd3', '#d8bf86', '#b07c69'],
+  // index = building.c: sıva grisi, somon, krem, açık mavi, kirli beyaz, sarı-turuncu, sıvasız tuğla
+  facades: ['#a9a69e', '#e3a48f', '#e4d9bd', '#a9c0cb', '#e4e0d6', '#e0b468', '#a9583f'],
   // galvanised, dull galvanised, light zinc, oxide red, red-brown, painted green
-  roofs: ['#a9b0b3', '#969c9d', '#bcc2c3', '#94433a', '#70423a', '#5f7f6b'],
+  roofs: ['#a9b0b3', '#969c9d', '#bcc2c3', '#9e3a34', '#7a4a35', '#5f7f6b'],
   rust: ['#a5978a', '#97887b'], // stained sheet, already mixed with the galvanised grey
   stone: ['#918f88', '#85837d', '#9b978d'], // rubble ground floors
   shingle: ['#6d655b', '#5e574f'],

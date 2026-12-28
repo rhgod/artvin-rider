@@ -1,5 +1,6 @@
 // Haritayı uçarak gezme kamerası: WASD + fare, dokunmatikte sol yarı hareket, sağ yarı bakış.
 import { Vector3 } from 'three';
+import { placeRow } from './place.js';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 /** Uçarken minimap ve büyük harita arabayı değil kamerayı izler. */
@@ -8,7 +9,7 @@ const MOVE = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', Ar
 
 export function createFly({ camera, canvas, map, root = document.body }) {
   const hud = el('div', 'ar-fly'), info = el('b'), hint = el('span', '', matchMedia('(pointer: coarse)').matches ? 'Solda sürükle: hareket · Sağda sürükle: bakış' : 'WASD hareket · Fareyle sürükle: bakış · E/Q yüksel, alçal · Tekerlek hız · Shift hızlı'), labels = el('div', 'ar-fly-labels');
-  hud.append(info, hint); hud.hidden = labels.hidden = true; root.append(labels, hud);
+  const place = placeRow(() => map.toLatLon(camera.position.x, camera.position.z)); hud.append(info, place.el, hint); hud.hidden = labels.hidden = true; root.append(labels, hud);
   const seen = new Set(), spots = [...(map.meta.villages ?? []).map(v => ({ ...v, big: true })), ...(map.meta.places ?? [])].filter(v => !/^(Yukarı|Aşağı)$/.test(v.name) && !seen.has(v.name) && seen.add(v.name)).map(v => ({ name: v.name, p: new Vector3(v.at[0], v.at[1] + 22, v.at[2]), far: v.big || v.kind === 'town' ? 6000 : 1800, e: labels.appendChild(el('span', '', v.name)) }));
   const keys = new Set(), touch = new Map(), vel = new Vector3(), want = new Vector3(), v = new Vector3();
   let on = false, yaw = 0, pitch = 0, speed = 70, saved = null, drag = null;
@@ -47,6 +48,7 @@ export function createFly({ camera, canvas, map, root = document.body }) {
       camera.rotation.order = 'YXZ'; camera.rotation.set(pitch, yaw, 0); camera.updateMatrixWorld();
       Object.assign(flight, { x: p.x, y: p.y, z: p.z, yaw: yaw - Math.PI, speed: 0 });
       let near = null; for (const s of spots) { const d = s.p.distanceTo(p); if (!near || d < near.d) near = { d, name: s.name }; v.copy(s.p).project(camera); const show = d < s.far && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1; s.e.hidden = !show; if (show) { s.e.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(0)}px,${((1 - v.y) / 2 * innerHeight).toFixed(0)}px) translate(-50%,-100%)`; s.e.style.opacity = clamp(1.6 - d / s.far * 1.2, .35, 1); } }
+      place.refresh();
       info.textContent = `Yerden ${Math.round(p.y - g)} m · Rakım ${Math.round(p.y)} m · Hız ${Math.round(speed * 3.6)} km/sa${near && near.d < 1500 ? ' · ' + near.name : ''}`;
     },
   };

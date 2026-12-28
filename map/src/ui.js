@@ -2,6 +2,7 @@
 import { createNav, SURFACE_NAMES } from './ui/nav.js';
 import { CSS } from './ui/style.js';
 import { flight } from './ui/fly.js';
+import { parsePlace, placeRow } from './ui/place.js';
 export { createFly } from './ui/fly.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -98,7 +99,7 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
 
   // --- Büyük harita ---
   const box = el('section', 'ar-map'), side = el('div', 'ar-side'), find = el('input'), list = el('div', 'ar-list'), info = el('div', 'ar-card'), key = el('div', 'ar-key'), viewBox = el('div', 'ar-view'), cv = el('canvas'), c = cv.getContext('2d'), tools = el('div', 'ar-tools');
-  box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Harita'); find.type = 'search'; find.placeholder = 'Köy, dükkân ya da yer ara'; find.setAttribute('aria-label', find.placeholder);
+  box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Harita'); find.type = 'search'; find.placeholder = 'Yer adı ya da konum (41.25, 42.35)'; find.setAttribute('aria-label', find.placeholder);
   const used = ORDER.filter(s => meta.roads.some(r => r.surface === s)).reverse(); key.innerHTML = used.map(s => `${swatch(s)}<span>${SURFACE_NAMES[s]}</span>`).join('');
   const btn = (text, fn, cls) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', () => { b.blur(); fn(); }); return b; };
   const view = { x: 0, z: 0, k: .1 };
@@ -110,18 +111,24 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
     const q = fold(find.value.trim()); list.replaceChildren(...spots.filter(s => !q ? s.rank < 3 : fold(s.name + ' ' + s.sub).includes(q)).map(s => [s, Math.hypot(s.x - car.x, s.z - car.z)]).sort((a, b) => q ? a[1] - b[1] : a[0].rank - b[0].rank || a[1] - b[1]).slice(0, 60).map(([s]) => { const b = btn('', () => pick(s, true)); b.append(el('b', '', s.name), el('span', '', s.sub)); return b; }));
     if (!list.children.length) list.append(el('p', '', 'Bu adla bir yer bulamadım.'));
   }
-  find.addEventListener('input', fill);
+  // Yapıştırılan koordinat ya da Google Haritalar bağlantısı o noktayı açar
+  const inside = (x, z) => x > X0 && x < X1 && z > Z0 && z < Z1;
+  const at3 = (name, x, z) => { const n = nav.nearest(x, z); return { name, sub: '', x, z, off: n.d, road: n }; };
+  find.addEventListener('input', () => {
+    const ll = parsePlace(find.value); if (!ll) return fill(); const [x, z] = map.fromLatLon(...ll);
+    if (inside(x, z)) { list.replaceChildren(); pick(at3('Yapıştırdığın konum', x, z), true); } else list.replaceChildren(el('p', '', 'Bu konum oyundaki haritanın dışında.'));
+  });
   function pick(s, move) { picked = s; if (move) { view.x = s.x; view.z = s.z; view.k = Math.max(view.k, .3); } dirty = true; card(); }
   function card() {
-    if (!open) return; info.replaceChildren(); const s = picked ?? goal; if (!s) { info.append(el('p', '', 'Listeden bir yer seç ya da haritaya dokun.')); return; }
-    const mine = goal && s === goal, r = mine ? route : nav.route(nav.nearest(car.x, car.z).i, nav.nearest(s.x, s.z).i); info.append(el('h3', '', s.name));
+    if (!open) return; info.replaceChildren(); const s = picked ?? goal; if (!s) { info.append(el('p', '', 'Listeden bir yer seç ya da haritaya dokun. Arabanın yeri:'), placeRow(() => map.toLatLon(car.x, car.z)).el); return; }
+    const mine = goal && s === goal, r = mine ? route : nav.route(nav.nearest(car.x, car.z).i, nav.nearest(s.x, s.z).i); info.append(el('h3', '', s.name), placeRow(() => map.toLatLon(s.x, s.z)).el);
     if (s.off > 250) info.append(el('p', '', `Yol ${far(s.off)} yakınına kadar gidiyor.`));
     if (r) {
       info.append(el('p', '', `${far(r.length)}, yaklaşık ${Math.max(1, Math.round(r.seconds / 60))} dakika`)); const m = el('div', 'ar-mix'), parts = ORDER.slice().reverse().filter(k => r.mix[k] > r.length * .01); m.append(...parts.map(k => { const i = el('i'); i.style.cssText = `flex:${r.mix[k]};background:${k === 'broken' ? `repeating-linear-gradient(90deg,${STYLE.broken.c} 0 7px,${STYLE.broken.gap} 7px 11px)` : STYLE[k].c}`; return i; }));
       info.append(m, el('p', '', parts.map(k => `${SURFACE_NAMES[k]} ${far(r.mix[k])}`).join(', ')));
     }
     const a = el('div', 'ar-acts'); a.append(mine ? btn('Navigasyonu bitir', cancel, 'go') : btn('Navigasyonu başlat', () => { navigate(s); toggle(false); }, 'go'));
-    if (teleport) a.append(btn('Arabayı oraya koy', () => { teleport(s.x, s.z); toggle(false); })); if (flyTo) a.append(btn('Uçarak bak', () => { toggle(false); flyTo(s.x, s.z); })); info.append(a);
+    if (teleport) a.append(btn('Arabayı oraya koy', () => { const p = s.road ?? s; teleport(p.x, p.z); toggle(false); })); if (flyTo) a.append(btn('Uçarak bak', () => { toggle(false); flyTo(s.x, s.z); })); info.append(a);
   }
   const whole = () => { let a = 1e9, b = -1e9, d = 1e9, e = -1e9; for (const r of meta.roads) for (const p of r.pts) a = Math.min(a, p[0]), b = Math.max(b, p[0]), d = Math.min(d, p[2]), e = Math.max(e, p[2]); view.x = (a + b) / 2; view.z = (d + e) / 2; view.k = Math.min(cv.clientWidth / (b - a), cv.clientHeight / (e - d)) * .94; dirty = true; };
   const minK = () => Math.max(cv.clientWidth / (X1 - X0), cv.clientHeight / (Z1 - Z0));
@@ -148,7 +155,7 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
     if (other) { zoomAt((p[0] + other[0]) / 2, (p[1] + other[1]) / 2, Math.hypot(p[0] - other[0], p[1] - other[1]) / (Math.hypot(a[0] - other[0], a[1] - other[1]) || 1)); view.x -= dx / 2 / view.k; view.z -= dy / 2 / view.k; } else { view.x -= dx / view.k; view.z -= dy / view.k; } fingers.set(e.pointerId, p); dirty = true; });
   const lift = e => { if (!fingers.delete(e.pointerId)) return; cv.classList.toggle('drag', fingers.size > 0); if (e.type !== 'pointerup' || moved > 6 || fingers.size) return;
     const W = cv.clientWidth, H = cv.clientHeight, x = view.x + (e.offsetX - W / 2) / view.k, z = view.z + (e.offsetY - H / 2) / view.k, near = spots.filter(s => s.rank < 2 || view.k > (s.rank > 2 ? .75 : .16)).map(s => [s, Math.hypot(s.x - x, s.z - z) * view.k]).sort((a, b) => a[1] - b[1])[0];
-    if (near && near[1] < 16) return pick(near[0]); const n = nav.nearest(x, z), by = spots.filter(s => s.rank < 3).sort((a, b) => Math.hypot(a.x - n.x, a.z - n.z) - Math.hypot(b.x - n.x, b.z - n.z))[0]; pick({ name: Math.hypot(by.x - n.x, by.z - n.z) < 1500 ? `${by.name} yakını` : 'Seçilen nokta', sub: '', x: n.x, z: n.z, off: 0 }); };
+    if (near && near[1] < 16) return pick(near[0]); const n = nav.nearest(x, z), by = spots.filter(s => s.rank < 3).sort((a, b) => Math.hypot(a.x - n.x, a.z - n.z) - Math.hypot(b.x - n.x, b.z - n.z))[0]; pick(at3(Math.hypot(by.x - n.x, by.z - n.z) < 1500 ? `${by.name} yakını` : 'Seçilen nokta', x, z)); };
   cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
   function toggle(want = !open) { if (want === open) return; open = want; box.hidden = !open; if (open) { picked = null; find.value = ''; fill(); card(); if (goal || view.k === .1) whole(); view.x = car.x; view.z = car.z; view.k = Math.max(view.k, .14); dirty = true; drawMap(); } else { find.blur(); fingers.clear(); } }
   small.addEventListener('click', () => toggle()); addEventListener('resize', () => { dirty = true; });

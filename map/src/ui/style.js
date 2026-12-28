@@ -20,6 +20,8 @@ export const CSS = `
 .ar-view{position:relative;overflow:hidden;min-width:0;min-height:0}.ar-view canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}.ar-view canvas.drag{cursor:grabbing}
 .ar-tools{position:absolute;right:14px;top:14px;display:flex;gap:6px}
 .ar-credit{position:absolute;right:8px;bottom:4px;font-size:11px;opacity:.75}
+.ar-place{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px;font-size:14px}.ar-place output{flex:1 1 auto;font-weight:700;font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}.ar-place button,.ar-place a{padding:6px 9px;font:inherit;color:inherit;text-decoration:none;background:#fff;border:2px solid #14261c50;border-radius:4px;cursor:pointer}.ar-place a:hover{border-color:#14261c}
+.ar-fly .ar-place{margin:0;justify-content:center;pointer-events:auto}.ar-fly .ar-place button,.ar-fly .ar-place a{padding:4px 9px;background:#ffffff20;border-color:#ffffff60}.ar-fly .ar-place output{min-width:172px}.ar-place :focus-visible{outline:3px solid #c8372d}
 .flying .ar-turn{display:none}
 .ar-fly{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:grid;gap:3px;justify-items:center;padding:9px 16px;color:#fff;background:#14261cc8;border-radius:6px;font:14px/1.3 "Trebuchet MS","Segoe UI",sans-serif;text-align:center;pointer-events:none;text-shadow:none}.ar-fly b{font-size:16px;font-variant-numeric:tabular-nums}
 .ar-fly-labels{position:absolute;inset:0;overflow:hidden;pointer-events:none}.ar-fly-labels span{position:absolute;left:0;top:0;padding:2px 8px;white-space:nowrap;color:#fff;background:#14548fd8;border-radius:3px;font:14px/1.3 "Trebuchet MS","Segoe UI",sans-serif}

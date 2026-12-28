@@ -11,12 +11,12 @@ export const CARS = {
     awd: null,
   },
   p2008: {
-    name: 'Peugeot 2008', engineName: '1.2 PureTech', color: '#c6cbce', blurb: 'Hafif ve yüksekçe. Kavrama Kontrolü çakılda patinajı azaltır.',
-    length: 4.159, width: 1.739, height: 1.556, wheelbase: 2.538, trackFront: 1.477, trackRear: 1.488, wheelRadius: 0.319, tyreWidth: 0.205,
-    clearance: 0.165, mass: 1150, frontShare: 0.61, cg: 0.605, cdA: 0.72, maxSteer: 35, launch: 2300,
-    grip: 0.93, long: 1.13, loose: 1.08, travel: 0.095, hz: 1.4, damp: 0.32, arbFront: 0.5, arbRear: 0.35, brakeG: 1.08,
-    engine: { idle: 850, redline: 5900, inertia: 0.13, cylinders: 3, turbo: true, torque: [[850, 105], [1500, 205], [3500, 195], [5500, 140], [6300, 100]] },
-    gears: [3.417, 1.81, 1.276, 0.975, 0.767], reverse: 3.58, final: 4.053, shiftTime: 0.22, efficiency: 0.92,
+    name: 'Peugeot 2008 (2020)', engineName: '1.2 PureTech 130', color: '#c6cbce', blurb: 'Yüksekçe ve çevik. Kavrama Kontrolü çakılda patinajı azaltır.',
+    length: 4.3, width: 1.77, height: 1.55, wheelbase: 2.605, trackFront: 1.54, trackRear: 1.55, wheelRadius: 0.345, tyreWidth: 0.215,
+    clearance: 0.175, mass: 1205, frontShare: 0.61, cg: 0.61, cdA: 0.753, maxSteer: 35, launch: 2300,
+    grip: 0.93, long: 1.13, loose: 1.08, travel: 0.098, hz: 1.4, damp: 0.32, arbFront: 0.5, arbRear: 0.35, brakeG: 1.08,
+    engine: { idle: 850, redline: 6000, inertia: 0.13, cylinders: 3, turbo: true, torque: [[850, 115], [1500, 215], [1750, 230], [3500, 230], [4500, 200], [5500, 167], [6300, 110]] },
+    gears: [3.54, 1.92, 1.28, 0.98, 0.82, 0.68], reverse: 3.58, final: 4.2, shiftTime: 0.22, efficiency: 0.92,
     awd: null, tractionControl: 0.5,
   },
   crv: {

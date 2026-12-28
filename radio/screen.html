@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Araç ekranı denemesi</title>
+<style>body{margin:0;min-height:100vh;background:#7fb7a0;font:18px system-ui;padding:20px;box-sizing:border-box}</style></head>
+<body><p>Son tuş: <b id="k">yok</b></p>
+<script type="module">
+import { createScreen } from './src/screen.js';
+let ctx; const audio = () => { ctx ??= new AudioContext(); return { ctx, input: ctx.destination }; };
+window.screenApi = createScreen({ audio }); window.screenApi.open();
+addEventListener('keydown', (e) => { document.getElementById('k').textContent = e.code; });
+</script></body></html>

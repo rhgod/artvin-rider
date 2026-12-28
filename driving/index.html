@@ -22,13 +22,15 @@
       <button data-act="map" title="Harita (M)" hidden>Harita</button>
       <button data-act="fly" title="Uçarak gez (F)" hidden>Uç</button>
       <button data-act="tune" title="Sürüş ayarları (T)">Ayarlar</button>
-      <button data-act="mute" title="Ses (N)">Ses</button>
+      <button data-act="screen" title="Araç ekranı: radyo, YouTube, Spotify (K)">Müzik</button>
+      <button data-act="audio" title="Ses ayarları (kapat/aç: N)">Ses</button>
     </div>
   </div>
   <div id="touch" hidden>
     <div><button data-key="left" aria-label="Sola">◀</button><button data-key="right" aria-label="Sağa">▶</button></div>
     <div><button data-key="hand">El freni</button><button data-key="down">Fren</button><button data-key="up">Gaz</button></div>
   </div>
+  <section id="audio" aria-label="Ses ayarları" hidden></section>
   <main id="menu">
     <h1>Artvin Rider</h1>
     <p id="menu-text">Yol dar, uçurum derin. Düşmeden yaylaya çık.</p>
@@ -38,6 +40,7 @@
       <div id="styles" role="group" aria-label="Sürüş versiyonu"></div>
       <p id="pick-info"></p>
     </section>
+    <button id="audio-open" type="button" data-act="audio">Ses ayarları</button>
     <button id="start" disabled>Yükleniyor…</button>
     <dl id="keys">
       <div><dt>W A S D / oklar</dt><dd>Sürüş</dd></div>
@@ -48,6 +51,7 @@
       <div class="has-ui" hidden><dt>F</dt><dd>Uçarak gez</dd></div>
       <div><dt>V, 1-6</dt><dd>Araç, sürüş versiyonu</dd></div>
       <div><dt>T</dt><dd>İnce ayar</dd></div>
+      <div><dt>N</dt><dd>Sesi kapat, aç</dd></div>
     </dl>
   </main>
   <script type="module" src="./src/main.js"></script>

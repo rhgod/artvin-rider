@@ -1,0 +1,9 @@
+{
+  "name": "artvin-rider-radio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "page": "node tools/page.mjs"
+  }
+}

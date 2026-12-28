@@ -3,12 +3,12 @@ const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'hand',
 };
-const ACTIONS = { KeyR: 'reset', KeyC: 'camera', KeyT: 'tune', KeyN: 'mute', KeyM: 'map', KeyF: 'fly', KeyV: 'garage', ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`Digit${n}`, `style${n}`])) };
+const ACTIONS = { KeyR: 'reset', KeyC: 'camera', KeyT: 'tune', KeyN: 'mute', KeyM: 'map', KeyK: 'screen', KeyF: 'fly', KeyV: 'garage', ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`Digit${n}`, `style${n}`])) };
 
 export function createInput(onAction) {
   const held = new Set();
   let padButtons = [];
-  const typing = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
+  const typing = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && !/^(range|checkbox)$/.test(e.target.type);
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || typing(e)) return;
     if (KEYS[e.code]) { held.add(KEYS[e.code]); e.preventDefault(); }

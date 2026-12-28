@@ -15,6 +15,7 @@ import { createAudioSettings } from './audio-settings.js';
 import { createGarage, createPicker } from './garage.js';
 import { createTuning } from './tuning.js';
 import { createOnFoot } from './foot/on-foot.js';
+import { createFeedback } from './feedback/form.js';
 import { STYLES } from './styles.js';
 import { autopilot } from './autopilot.js';
 
@@ -50,6 +51,8 @@ async function boot() {
 
   const notice = (text, seconds = 2) => { $('notice').textContent = text; $('notice').classList.add('on'); noticeUntil = performance.now() + seconds * 1000; };
   const read = createInput((act) => {
+    if (feedback.open) return;
+    if (act === 'feedback' && feedback.ready) { if (near) leaveScreen(); if (playerOn()) screen.close(); audio.toggle(false); feedback.start(); }
     if (act === 'tune') tuning.toggle();
     if (act === 'garage' && started) setResting(!resting);
     const pick = act.startsWith('style') && Object.keys(STYLES)[act.slice(5) - 1];
@@ -81,9 +84,25 @@ async function boot() {
     document.body.classList.toggle('at-screen', near);
   }
   // Arabadan inip yürüme: foot/
-  const foot = createOnFoot({ RAPIER, sim, track, view, world: map.world, sound, notice, canvas: $('game'), waterLevel: map.waterLevel, allowed: () => playing && !resting && !flying && !ui?.open, act: () => toggleFoot() });
+  const foot = createOnFoot({ RAPIER, sim, track, view, world: map.world, sound, notice, canvas: $('game'), waterLevel: map.waterLevel, allowed: () => playing && !resting && !flying && !ui?.open && !feedback.open, act: () => toggleFoot() });
   function toggleFoot() { if (!foot.toggle()) return; if (!foot.on) chase.snap(); toggleLabel(); }
   function toggleLabel() { document.querySelector('#buttons [data-act=reset]').textContent = foot.on ? 'Arabaya dön' : 'Yola dön'; }
+  // Geri bildirim: feedback/. Konum, o an izlenen şeyindir: araba, karakter ya da uçuş kamerası
+  const feedback = createFeedback({ canvas: $('game'), notice, where: () => {
+    const cam = view.camera.position, look = view.camera.getWorldDirection(new Vector3()), me = flying ? cam : foot.on ? foot.pos : sim.vehicle.pos, r = (n, d = 2) => Number(n.toFixed(d)), at = (p) => [r(p.x), r(p.y), r(p.z)];
+    const [lat, lon] = map.world?.toLatLon(me.x, me.z) ?? [null, null];
+    let by = null; for (const s of ui?.spots ?? []) { const d = Math.hypot(s.x - me.x, s.z - me.z); if (!by || d < by.d) by = { d, name: s.name }; }
+    return {
+      label: by ? `${by.name}${by.d > 60 ? `, ${by.d < 950 ? `${Math.round(by.d / 10) * 10} m` : `${(by.d / 1000).toFixed(1).replace('.', ',')} km`} uzağı` : ''}` : map.name,
+      lat, lon, x: r(me.x), y: r(me.y), z: r(me.z),
+      details: {
+        version: __VERSION__, map: map.id, mode: !playing ? 'menu' : flying ? 'ucus' : foot.on ? 'yaya' : 'araba', mapOpen: !!ui?.open, camera: at(cam), look: at(look), fov: r(view.camera.fov, 0),
+        car: garage.car, style: sim.vehicle.setup.name, speed: r(sim.vehicle.speed * 3.6, 0), carAt: at(sim.vehicle.pos), time: r(sim.time, 1), falls: sim.falls,
+        screen: [innerWidth, innerHeight, devicePixelRatio], browser: navigator.userAgent.slice(0, 300),
+      },
+    };
+  } });
+  for (const e of document.querySelectorAll('[data-act=feedback], .has-feedback')) e.hidden = !feedback.ready;
   const canvas = $('game'), looking = () => inside && !ui?.open;
   canvas.addEventListener('pointerdown', (e) => { if (!looking() || e.button) return; canvas.setPointerCapture?.(e.pointerId); head.down(e.pointerId, e.clientX, e.clientY); });
   canvas.addEventListener('pointermove', (e) => {
@@ -146,7 +165,7 @@ async function boot() {
 
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.1); last = now; acc += dt;
-    const paused = playing && (flying || resting || ui?.open);
+    const paused = playing && (flying || resting || ui?.open || feedback.open);
     const { car, wheels, tail } = view.model;
     const input = !playing || paused ? idle : params.has('auto') ? autopilot(sim, 9) : read();
     if (paused) acc = 0;
@@ -186,7 +205,7 @@ async function boot() {
     if (showing) { chase.showcase(dt, foot.focus ?? pos, foot.on ? foot.yaw : Math.atan2(v.forward.x, v.forward.z)); foot.snap(); }
     else if (inside) { const r = screen.radio?.state; cockpit.setScreen(r?.playing ? r.song.title : ''); head.update(dt, v.speed); cockpit.update(dt, v, v.steer, pos, quat, view.camera, head, dive); chase.snap();
       if (near && dive === 1) { if (!docked) { docked = true; screen.open(); panel.classList.add('at-dash'); } placeScreen(); } }
-    else if (flying) fly.update(dt);
+    else if (flying) { if (!feedback.open) fly.update(dt); }
     else if (foot.on) foot.camera(dt);
     else chase.update(dt, pos, quat, v.body.linvel(), sim.falling > 0, sim.index);
     const lit = flying ? view.camera.position : foot.on ? foot.pos : pos;
@@ -216,9 +235,10 @@ async function boot() {
     if (inside && dive < 1) mirrors.update(dt, view.renderer, view.scene, cockpit.camera, pos, quat, cockpit.lift, map.world?.quality < 0.7);
     view.renderer.render(view.scene, view.camera);
     if (inside) cockpit.draw(view.renderer);
+    feedback.capture();
     requestAnimationFrame(frame);
   }
-  if (params.has('auto') || params.has('dev')) window.artvin = { map, get ui() { return ui; }, cockpit, mirrors, head, foot, garage, chase, sim, view, track, start };
+  if (params.has('auto') || params.has('dev')) window.artvin = { map, get ui() { return ui; }, cockpit, mirrors, head, foot, garage, chase, feedback, sim, view, track, start };
   requestAnimationFrame(frame);
 }
 

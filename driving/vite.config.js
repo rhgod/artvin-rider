@@ -16,6 +16,7 @@ const mapData = {
 };
 
 export default defineConfig({
+  define: { __VERSION__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? 'yerel') }, // geri bildirimde hangi yayının görüldüğü
   base: './', // göreli yollar: oyun sitenin herhangi bir alt klasöründe çalışabilir
   plugins: [mapData],
   resolve: { dedupe: ['three'] }, // map/ kodu da aynı Three.js'i kullansın

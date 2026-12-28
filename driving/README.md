@@ -37,6 +37,10 @@ Araba durunca **E** (telefonda "Arabadan in") ile inilir, yanındayken yine **E*
 
 Karaktere yakından bakmak için `npm run dev` açıkken `/dev/kisi.html` (`?yakin`, `?kiyafet=takim`, `?gozluk`, `?hepsi`).
 
+## Geri bildirim
+
+Oyunda **G** ya da "Bildir": o anki görüntü, konum ve yazı kaydedilir. Kod `src/feedback/`, kayıtları okuyup işlemek: [docs/geri-bildirim.md](docs/geri-bildirim.md).
+
 ## Gerçek haritayı bağlamak
 
 `Simulation` ve `createScene`, `createTrack()` ile aynı yapıda bir nesne bekler. Metre, +Y yukarı.

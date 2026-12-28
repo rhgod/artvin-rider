@@ -35,7 +35,6 @@ Puan keyfi ve sesin kulağa nasıl geldiğini ölçmez. "Yolda" başlığını i
 
 2008, ikinci kasaya göre yeniden çizildi. Oranlar [danyildizhs'in "2019 Peugeot 2008" modeline](https://sketchfab.com/models/e37ec909a7524d3ba339d09b6e0e5365) (Sketchfab, CC BY) bakılarak ölçüldü; model dosyası kullanılmadı. Siyah tavan GT donanımından.
 
-Sırada:
-- Golf 7: aynı yöntemle (`project` ve `greenhouse`, `src/car-models.js`) yeniden çizilecek. Bakılacak örnek: [5 kapılı Golf 7](https://sketchfab.com/models/3c86d324d56f4027b08cbd7ba5f10bbb).
-- CR-V: aynı yöntemle far, ızgara ve cam düzeltmesi. 2002-2006 kasa için iyi örnek henüz bulunamadı.
-- Sürücü görüşünde orta ekran için yer; şimdilik araç ekranı (K) sayfanın üstünde açılıyor.
+Golf 7 ve 2005 makyajlı ikinci kasa CR-V de aynı yöntemle (`project` ve `greenhouse`, `src/car-models.js`) yeniden çizildi. Golf için [DR1KING100K'in modeline](https://sketchfab.com/models/3c86d324d56f4027b08cbd7ba5f10bbb) (Sketchfab, CC BY), CR-V için [Vikipedi'deki fotoğraflara](https://en.wikipedia.org/wiki/Honda_CR-V) bakıldı. Oranlar gözle ayarlandı.
+
+Sırada: üç araçta küçük rötuşlar.

@@ -15,6 +15,8 @@
 export const PALETTE = {
   surfaces: {
     asphalt: ['#55575a', '#5b5d5f', '#4f5154'],
+    broken: ['#66655f', '#5f5f5b', '#6e6b64'],
+    dirt: ['#86684a', '#7d6044', '#8e7050'],
     gravel: ['#a09482', '#aa9f8d', '#958976'],
     forest: ['#34502c', '#3c5a31', '#2d4727'],
     grass: ['#678539', '#718f42', '#5d7a33'],

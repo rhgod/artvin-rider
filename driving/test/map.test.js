@@ -19,7 +19,7 @@ test('gerçek harita', { skip }, async (t) => {
   const bin = readFileSync(file('public/data/terrain.bin'));
   const data = createMapData(JSON.parse(readFileSync(file('public/data/map.json'))), bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length));
   const { meta } = data;
-  const track = adaptTrack(createTrack(data), meta.buildings, data.groundAt);
+  const track = adaptTrack(createTrack(data), meta, data.groundAt);
   const make = () => new Simulation(RAPIER, track, { ...FUN });
   const put = (sim, pose, speed = 0) => {
     sim.vehicle.reset(pose); sim.falling = 0; sim.trail = []; sim.sidePose = sim.nextSide = null;
@@ -55,6 +55,24 @@ test('gerçek harita', { skip }, async (t) => {
     console.log('side roads km', km.toFixed(1), 'steps where the old rule said fall', below);
     assert.ok(km > 4);
     assert.ok(below > 0, 'eski hatanın koşulu gerçekten denendi');
+  });
+
+  await t.test('yol kenarındaki binalar ve park etmiş arabalar katı', () => {
+    const sim = make();
+    sim.step(idle); // ışın sorguları ilk adımdan sonra çalışır
+    let tried = 0;
+    const missing = [];
+    for (const b of meta.buildings) {
+      if (b.p.length < 3) continue;
+      const x = b.p.reduce((s, p) => s + p[0], 0) / b.p.length, z = b.p.reduce((s, p) => s + p[1], 0) / b.p.length;
+      if (!meta.roads.some((r) => r.pts.some((p) => Math.hypot(p[0] - x, p[2] - z) < 25))) continue;
+      tried++;
+      // Tepeden inen ışın çatıya çarpmalı, zemine değil
+      const hit = sim.world.castRay(new RAPIER.Ray({ x, y: b.hi + 5, z }, { x: 0, y: -1, z: 0 }), 200, true);
+      if (!hit || hit.timeOfImpact > 5.2) missing.push(`${x.toFixed(0)},${z.toFixed(0)}`);
+    }
+    console.log('buildings by a road', tried, 'not solid', missing.length, missing.slice(0, 5).join(' '), 'solids', track.solids.length);
+    assert.ok(tried > 100); assert.ok(missing.length <= tried * 0.01);
   });
 
   await t.test('dik yamaçtan uçunca düşme sayılıyor', () => {

@@ -1,9 +1,24 @@
-/** Haritanın track nesnesine oyunun ihtiyaç duyduğu ekleri koyar. */
-export function adaptTrack(track, buildings = [], groundAt) {
-  // Yola yakın binalar çarpışır; uzaktakilere araç zaten ulaşamaz.
-  const solids = [];
+const REACH = 60; // yoldan bu kadar uzağa kadar binalar katıdır (m)
+
+/** Noktanın herhangi bir yola yakın olup olmadığını hızlıca söyler. */
+function nearRoads(roads) {
+  const cells = new Set(), key = (x, z) => `${Math.floor(x / REACH)},${Math.floor(z / REACH)}`;
+  for (const { pts } of roads) for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[i + 1] ?? p, n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[2] - p[2]) / 20));
+    for (let k = 0; k < n; k++) {
+      const x = p[0] + ((q[0] - p[0]) * k) / n, z = p[2] + ((q[2] - p[2]) * k) / n;
+      for (const dx of [-REACH, 0, REACH]) for (const dz of [-REACH, 0, REACH]) cells.add(key(x + dx, z + dz));
+    }
+  }
+  return (x, z) => cells.has(key(x, z));
+}
+
+/** Haritanın track nesnesine oyunun ihtiyaç duyduğu ekleri koyar. meta: map.json, groundAt: zemin sorgusu. */
+export function adaptTrack(track, { buildings = [], roads = [] } = {}, groundAt) {
+  // Herhangi bir yola yakın binalar ve park etmiş arabalar çarpışır; ötekilere araç pek ulaşamaz.
+  const solids = [], close = nearRoads(roads);
   for (const b of buildings) {
-    if (b.p.length < 3 || track.nearest(b.p[0][0], b.p[0][1]).dist > 70) continue;
+    if (b.p.length < 3 || !b.p.some(([x, z]) => close(x, z))) continue;
     solids.push(new Float32Array(b.p.flatMap(([x, z]) => [x, b.lo - 1, z, x, b.hi, z])));
   }
   // Rota dışındaki gerçek yollar da yoldur: zemin türünü haritanın kendisi söyler.

@@ -13,7 +13,7 @@ export async function loadMap(id) {
   if (id !== 'savsat' || !real) return { id: 'test', ...MAPS.test, track: createTrack() };
   const { loadArtvinMap } = await real();
   const world = await loadArtvinMap({ base: './map/data/' });
-  const track = adaptTrack(world.track(), world.meta.buildings, world.groundAt);
+  const track = adaptTrack(world.track(), world.meta, world.groundAt);
   const intro = `${MAPS[id].intro} ${Math.round(track.length / 1000)} km.`;
   return { id, ...MAPS[id], intro, world, track };
 }

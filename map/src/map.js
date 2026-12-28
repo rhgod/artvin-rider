@@ -105,7 +105,7 @@ function decorate(map, L) {
   const sign = (i, lines, kind, dir = 1) => { i = Math.max(1, Math.min(main.length - 2, i)); const a = main[i], b = main[i + dir], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, o = a[3] + 2.1, x = a[0] - (b[2] - a[2]) / l * o, z = a[2] + (b[0] - a[0]) / l * o; put(LM.createSign(lines, { kind }), x, z, Math.atan2(a[0] - b[0], a[2] - b[2])); };
   const ic = nearest(L.center)[0]; sign(ic - 60, ['ŞAVŞAT'], 'town'); sign(ic + 70, ['ARTVİN', 'ARDANUÇ'], 'direction');
   if (L.castle) sign(nearest(L.castle)[0] - 30, ['ŞAVŞAT KALESİ'], 'brown');
-  for (const p of map.meta.places) if (p.kind === 'village') { const [i, d] = nearest(p.at); if (d < 500) sign(i - 25, [p.name.toLocaleUpperCase('tr')], 'town'); }
+  for (const p of map.meta.places) if (p.kind === 'village') { const [i, d] = nearest(p.at); if (d < 120) sign(i - 25, [p.name.toLocaleUpperCase('tr')], 'town'); }
   // Çayırlarda inekler, ot yığınları ve arı kovanları
   const free = (x, z, m) => !map.roads.some(q => q.pts.some(p => Math.abs(p[0] - x) < m && Math.abs(p[2] - z) < m));
   const hay = Props.createHayGeometry(), hive = Props.createBeehiveGeometry(), mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });

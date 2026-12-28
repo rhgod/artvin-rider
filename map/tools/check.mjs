@@ -18,7 +18,7 @@ if (hole || bump || down) process.exitCode = 1;
 import { createNav, KMH } from '../src/ui/nav.js';
 {
   const m = data.meta, nav = createNav(m.roads), c = m.landmarks.center, bad = m.roads.filter(r => !KMH[r.surface]).length; let fail = 0;
-  for (const v of m.villages) {
+  for (const v of [...m.villages, ...m.places.filter(p => p.kind === 'lake')]) {
     const r = nav.route(nav.nearest(c[0], c[2]).i, nav.nearest(v.at[0], v.at[2]).i); if (!r) { fail++; console.log('yol yok', v.name); continue; }
     if (r.pts.some((p, i) => i && Math.hypot(p.x - r.pts[i - 1].x, p.z - r.pts[i - 1].z) > 60 && p.r.kind === 'road')) fail++;
     console.log(v.name.padEnd(10), (r.length / 1000).toFixed(1) + ' km', Math.round(r.seconds / 60) + ' dk', 'dönüş', r.turns.length, Object.entries(r.mix).map(([k, l]) => k + ' ' + (l / 1000).toFixed(1)).join(', '));

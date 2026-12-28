@@ -50,11 +50,16 @@ OSM'de çizilmemiş evler gerçek yerleşim alanlarının içine üretilmiştir 
 - **Tahmin:** evlerin kat sayısı, rengi ve malzemesi, köy içi yolların kaplaması ve genişliği, cami biçimi, verici direkleri, ahşap bungalovlar, ağaçların tek tek yeri, levha direğinin yeri.
 - Bina tabanları artık bütün köylerde ve ilçede kullanılır. `node tools/fetch-houses.mjs` indirir. `data-src/lanes.json` Road Detections "Western Asia" dosyasından (775 MB) kesildi; `tools/lanes.mjs` bunu OSM yollarına bağlar.
 
+## Karagöl ve Balık Gölü
+`config.mjs` içindeki `LAKES`. Her göle Şavşat'tan OSM'deki en kısa yol bağlanır: Karagöl 20,4 km (Veliköy üzerinden, 1625 m), Balık Gölü 25,6 km (Veliköy ve Pınarlı üzerinden, 2150 m). Yolun iki yanında 420 m ayrıntılı arazi vardır.
+- **Gerçek:** yolların güzergâhı, göl kıyısı (OSM), yükseklik, orman ve çayır yerleri, evlerin yeri, Pansyon Karagöl ve Dishora Yayla Evi'nin adı ve yeri.
+- **Tahmin:** OSM'de yazmayan kaplamalar (Karagöl'ün son bölümü bozuk asfalt, Pınarlı'dan sonrası toprak; gezi yazılarına göre), göl derinliği, iskele, sandal ve kamelyaların yeri.
+
 ## Kalanlar
-1. **Karagöl** (Şavşat, 41.3090, 42.4841): Veliköy ve Meşeli üzerinden ya da Kocabey'den. OSM son bölümü asfalt gösteriyor. Göl çevresinde yürüyüş yolu, konukevi, sandallar, ladin ormanı.
-2. **Balık Gölü** (41.3651, 42.5043, yaklaşık 2000 m; OSM su alanı way 288480017): Veliköy, Pınarlı, Demirkapı üzerinden. Son bölüm bozuk toprak yol, Pınarlı'da beton yol ve kütük evler. İkisi için `BBOX` kuzeye 41.39'a, doğuya 42.54'e büyür; veri o boyutta tek parça yüklenmemeli, bölgelere ayrılmalı.
-3. Yavuzköy'de yalak, tel çit, ot biçilmiş teraslar ve kafes aydınlatma direkleri.
-4. Zayıf telefonda ölçüm; Meydancık ayrımından Artvin merkeze yol (66 km).
+1. Göllerde yürüyüş yolu, giriş kulübesi, kahverengi yön levhaları; Pınarlı'da beton yol bölümü.
+2. Yavuzköy'de yalak, tel çit, ot biçilmiş teraslar ve kafes aydınlatma direkleri.
+3. Zayıf telefonda ölçüm. Harita büyüdü: `terrain.bin` tek parça iniyor, daha da büyürse bölgelere ayrılmalı.
+4. Meydancık ayrımından Artvin merkeze yol (66 km).
 
 ## Yol türleri
 `asphalt`, `town` (beton, parke), `broken` (bozuk asfalt), `gravel`, `dirt`. `roads[].src` kaynağını söyler:

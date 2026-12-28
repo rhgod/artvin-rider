@@ -6,6 +6,8 @@ import { DT, Simulation } from './simulation.js';
 import { createScene } from './scene.js';
 import { createChaseCamera } from './camera.js';
 import { createCockpit } from './cockpit.js';
+import { createHead } from './head.js';
+import { createMirrors } from './mirrors.js';
 import { createInput } from './input.js';
 import { createSound } from './sound.js';
 import { createScreen } from '../../radio/src/screen.js';
@@ -40,7 +42,8 @@ async function boot() {
   const track = map.track, sim = new Simulation(RAPIER, track, garage.setup());
   const view = createScene($('game'), sim, track, map.world), chase = createChaseCamera(view.camera, track), audio = createAudioSettings($('audio')), sound = createSound(audio), cockpit = createCockpit();
   const screen = createScreen({ audio: () => sound.radio }); audio.show('radio');
-  const tuning = createTuning(garage), refreshPicker = createPicker(garage, { cars: $('cars'), styles: $('styles'), info: $('pick-info') });
+  const head = createHead(), mirrors = createMirrors(cockpit.mirrors);
+  const tuning = createTuning(garage, mirrors), refreshPicker = createPicker(garage, { cars: $('cars'), styles: $('styles'), info: $('pick-info') });
   sound.setCar(garage.car); cockpit.setCar(garage.car);
   let playing = false, noticeUntil = 0, ui = null, fly = null, flying = false, resting = false; // resting: oyun içinde araç menüsü açık
 
@@ -50,8 +53,8 @@ async function boot() {
     if (act === 'garage' && started) setResting(!resting);
     const pick = act.startsWith('style') && Object.keys(STYLES)[act.slice(5) - 1];
     if (pick) { garage.setStyle(pick); if (playing) notice(STYLES[pick].name, 1); }
-    if (act === 'audio') { screen.close(); audio.toggle(); }
-    if (act === 'screen' && playing) { audio.toggle(false); screen.toggle(); }
+    if (act === 'audio') { near = false; screen.close(); audio.toggle(); }
+    if (act === 'screen' && playing) { audio.toggle(false); if (!inside) screen.toggle(); else if (near) leaveScreen(); else near = true; }
     if (act === 'mute') { audio.set('mute', !audio.value.mute); if (audio.value.mute) screen.stop(); if (playing) notice(audio.value.mute ? 'Ses kapalı' : 'Ses açık', 1); }
     if (!playing || resting) return;
     if (act === 'map') { screen.close(); ui?.toggle(); } // YouTube penceresinin üstüne bir şey çizilmemeli
@@ -59,6 +62,31 @@ async function boot() {
     if (act === 'reset' && sim.state !== 'finished') sim.respawn(true);
     if (act === 'camera') notice(chase.next(), 1);
   });
+  // Sürücü gözünde orta ekran: tıklayınca (ya da K) kamera yaklaşır, gerçek ekran tam üstüne oturur.
+  let inside = false, near = false, dive = 0, docked = false;
+  const panel = document.querySelector('section.car-screen'), playerOn = () => !!panel.querySelector('iframe');
+  // Uzaklaşınca YouTube/Spotify susmasın: oynatıcı köşedeki küçük pencerede görünür kalır. Başka bir şey açıksa ekran kapanır.
+  function leaveScreen() { near = false; if (docked) { undock(); if (!playerOn()) screen.close(); } }
+  function undock() { docked = false; panel.classList.remove('at-dash'); panel.style.cssText = ''; }
+  function placeScreen() {
+    const r = cockpit.screenRect(), w = r.right - r.left, h = Math.min(innerHeight - 16, Math.max(r.bottom - r.top, 340)), y = Math.max(8, Math.min(innerHeight - h - 8, (r.top + r.bottom - h) / 2));
+    panel.style.cssText = `left:${r.left.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px`;
+  }
+  function moveScreen(dt) {
+    if (!inside || ui?.open) { if (near || docked) leaveScreen(); dive = 0; }
+    else dive = Math.max(0, Math.min(1, dive + (near ? dt : -dt) / 0.45));
+    if (docked && !screen.isOpen) { undock(); near = false; } // "Kapat" düğmesi
+    document.body.classList.toggle('at-screen', near);
+  }
+  const canvas = $('game'), looking = () => inside && !ui?.open;
+  canvas.addEventListener('pointerdown', (e) => { if (!looking() || e.button) return; canvas.setPointerCapture?.(e.pointerId); head.down(e.pointerId, e.clientX, e.clientY); });
+  canvas.addEventListener('pointermove', (e) => {
+    if (head.held) head.move(e.pointerId, e.clientX, e.clientY, near);
+    canvas.style.cursor = !looking() ? '' : head.held ? 'grabbing' : !near && cockpit.hitsScreen(e.clientX, e.clientY) ? 'pointer' : '';
+  });
+  canvas.addEventListener('pointerup', (e) => { if (!head.up(e.pointerId) || !looking()) return; if (near) leaveScreen(); else if (cockpit.hitsScreen(e.clientX, e.clientY)) { audio.toggle(false); near = true; } });
+  canvas.addEventListener('pointercancel', () => head.cancel());
+  addEventListener('keydown', (e) => { if (e.code === 'Escape' && near) leaveScreen(); }, true);
   function setFly(on) {
     flying = on;
     if (on) { const f = sim.vehicle.forward; fly.enter(view.camera.position.clone(), Math.atan2(f.x, f.z)); } else { fly.exit(); chase.snap(); }
@@ -77,7 +105,7 @@ async function boot() {
     ui = mod.createMapUI({ root, map: map.world, notice, teleport: (x, z) => { if (flying) setFly(false); return teleport(x, z); }, flyTo });
     for (const e of document.querySelectorAll('[data-act=map], [data-act=fly], .has-ui')) e.hidden = false;
   }
-  if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+  if (matchMedia('(pointer: coarse)').matches) { document.body.classList.add('touch'); $('screen-hint').textContent = 'Geri dönmek için ekranın dışına dokun'; }
 
   let started = false;
   function setResting(on) {
@@ -143,12 +171,13 @@ async function boot() {
     }
     view.updatePuffs(dt);
     // Menüde ve düşerken araç dışarıdan görünür
-    const inside = chase.driver && playing && !resting && !sim.falling && !flying;
-    car.visible = !inside;
+    const was = inside; inside = chase.driver && playing && !resting && !sim.falling && !flying;
+    car.visible = !inside; if (inside !== was) head.reset(); moveScreen(dt);
     const showing = (!playing || resting) && !flying;
     if (view.camera.view?.enabled && !showing) view.camera.clearViewOffset();
     if (showing) { chase.showcase(dt, pos, Math.atan2(v.forward.x, v.forward.z)); }
-    else if (inside) { const r = screen.radio?.state; cockpit.setScreen(r?.playing ? r.song.title : ''); cockpit.update(dt, v, v.steer, pos, quat, view.camera); chase.snap(); }
+    else if (inside) { const r = screen.radio?.state; cockpit.setScreen(r?.playing ? r.song.title : ''); head.update(dt, v.speed); cockpit.update(dt, v, v.steer, pos, quat, view.camera, head, dive); chase.snap();
+      if (near && dive === 1) { if (!docked) { docked = true; screen.open(); panel.classList.add('at-dash'); } placeScreen(); } }
     else if (flying) fly.update(dt);
     else chase.update(dt, pos, quat, v.body.linvel(), sim.falling > 0, sim.index);
     const lit = flying ? view.camera.position : pos;
@@ -174,11 +203,12 @@ async function boot() {
     const h = v.forward;
     if (playing) ui?.update(dt, { x: pos.x, y: pos.y, z: pos.z, yaw: Math.atan2(h.x, h.z), speed: v.speed });
     map.world?.update(view.camera);
+    if (inside && dive < 1) mirrors.update(dt, view.renderer, view.scene, cockpit.camera, pos, quat, cockpit.lift, map.world?.quality < 0.7);
     view.renderer.render(view.scene, view.camera);
     if (inside) cockpit.draw(view.renderer);
     requestAnimationFrame(frame);
   }
-  if (params.has('auto')) window.artvin = { garage, chase, sim, view, track, start };
+  if (params.has('auto')) window.artvin = { map, get ui() { return ui; }, cockpit, mirrors, head, garage, chase, sim, view, track, start };
   requestAnimationFrame(frame);
 }
 

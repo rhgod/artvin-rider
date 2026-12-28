@@ -30,8 +30,13 @@ export function createCockpit() {
     beam(paint, [s * 0.66, 0.99, 0.42], [s * 0.66, 0.99, -1.0], 0.07, 0.06);
     beam(dark, [s * 0.68, 0.96, -0.5], [s * 0.76, 0.42, -0.5], 0.09, 0.06);
     box(trim, 0.06, 0.5, 1.7, s * 0.77, 0.17, 0.15); box(dark, 0.09, 0.05, 1.7, s * 0.76, 0.43, 0.15);
-    box(paint, 0.2, 0.13, 0.1, s * 0.93, 0.52, 0.72); box(chrome, 0.17, 0.1, 0.01, s * 0.93, 0.52, 0.665); // yan aynalar
+    box(paint, 0.21, 0.14, 0.1, s * 0.92, 0.57, 0.87); // yan aynalar
+    // Arka taraf: baş çevrilince görünür
+    beam(paint, [s * 0.66, 0.99, -1.0], [s * 0.7, 0.5, -1.62], 0.09, 0.1); box(trim, 0.06, 0.5, 1.2, s * 0.77, 0.17, -1.2); box(dark, 0.09, 0.05, 1.2, s * 0.76, 0.43, -1.2);
+    const seat = mat('#3d3e3c'); box(seat, 0.46, 0.14, 0.5, s * 0.36, -0.02, -0.15); box(seat, 0.44, 0.56, 0.12, s * 0.36, 0.28, -0.52, -0.18); box(seat, 0.24, 0.15, 0.08, s * 0.36, 0.65, -0.6, -0.12);
   }
+  box(mat('#3d3e3c'), 1.3, 0.14, 0.45, 0, 0, -1.12); box(mat('#3d3e3c'), 1.3, 0.5, 0.12, 0, 0.28, -1.42, -0.2); box(dark, 1.4, 0.06, 0.4, 0, 0.46, -1.65); box(paint, 1.4, 0.07, 0.08, 0, 0.99, -1.02);
+  box(dark, 1.5, 0.03, 2.7, 0, -0.13, -0.6); box(dark, 0.22, 0.14, 0.9, 0, 0.0, 0.1); box(chrome, 0.03, 0.12, 0.03, 0, 0.13, 0.25, -0.2); box(dark, 0.05, 0.05, 0.05, 0, 0.2, 0.24);
   box(dark, 1.36, 0.075, 0.05, 0, 1.02, 0.43); box(trim, 1.3, 0.03, 1.4, 0, 1.05, -0.3);
   // Ön panel
   box(dash, 1.5, 0.1, 0.42, 0, 0.4, 0.82); box(dash, 1.5, 0.3, 0.1, 0, 0.22, 0.63); box(trim, 1.5, 0.012, 0.02, 0, 0.352, 0.575);
@@ -71,7 +76,17 @@ export function createCockpit() {
   box(dark, 0.36, 0.035, 0.018, 0, 0, 0, 0, wheel); box(dark, 0.035, 0.18, 0.018, 0, -0.09, 0, 0, wheel);
   box(chrome, 0.05, 0.05, 0.03, 0, 0, -0.005, 0, wheel); box(dark, 0.05, 0.05, 0.25, 0, 0, 0.13, 0, column);
   // Dikiz aynası ve sallanan nazar boncuğu
-  box(dark, 0.26, 0.075, 0.03, 0, 0.915, 0.42); box(chrome, 0.235, 0.055, 0.01, 0, 0.915, 0.4);
+  box(dark, 0.29, 0.088, 0.03, 0, 0.915, 0.42);
+  // Ayna yüzeyleri: mirrors.js görüntüyü bunlara verir. Doku ters çevrilir ki soldaki araç aynada da solda görünsün.
+  const glass = (x, y, z, w, h, more) => {
+    const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+    const mesh = new THREE.Mesh(g, chrome); mesh.position.set(x, y, z); mesh.rotation.y = Math.PI; scene.add(mesh); return { mesh, at: mesh.position, w, h, ...more };
+  };
+  const mirrors = [
+    glass(0, 0.915, 0.4, 0.27, 0.068, { px: 384, fov: 12, yaw: 0, pitch: -0.03 }),
+    glass(0.92, 0.57, 0.815, 0.18, 0.11, { px: 192, fov: 24, yaw: 0.16, pitch: -0.05 }),
+    glass(-0.92, 0.57, 0.815, 0.18, 0.11, { px: 192, fov: 24, yaw: -0.16, pitch: -0.05 }),
+  ];
   const charm = new THREE.Group(); charm.position.set(0, 0.877, 0.42); scene.add(charm);
   box(chrome, 0.003, 0.09, 0.003, 0, -0.045, 0, 0, charm);
   [['#1f4fa3', 0.024, 0], ['#f4f4ee', 0.015, 0.005], ['#5fb0dc', 0.0095, 0.007], ['#14202b', 0.005, 0.009]].forEach(([c, r, z]) => {
@@ -83,12 +98,28 @@ export function createCockpit() {
   const LOOK = { golf: [1.2, 1, '#4a4a49'], p2008: [1.3, 0.84, '#514d49'], crv: [1.44, 1.08, '#66604f'] }, seatAt = EYE.clone();
   function setCar(id) { const [eye, size, tone] = LOOK[id]; seatAt.y = eye - RIDE; paint.color.set(CARS[id].color); dash.color.set(tone); wheel.scale.setScalar(size); }
 
+  const aim = new THREE.Quaternion(), near = new THREE.Vector3(), ray = new THREE.Raycaster(), spot = new THREE.Vector2(), corner = new THREE.Vector3();
+  const EDGE = [0.275, 0.165]; // ekran çerçevesi
+  const panelWidth = () => Math.min(innerWidth - 16, (innerHeight - 70) * (EDGE[0] / EDGE[1]), 860);
   let turn = 0, swing = 0, rate = 0, pitch = 0, pitchRate = 0, look = 0, lastSpeed = 0, needleRev = 0;
   const inverse = new THREE.Quaternion(), sunDir = new THREE.Vector3(-70, 110, -60).normalize();
   return {
-    scene, camera, setCar, setScreen,
-    /** Direksiyon, göstergeler ve bakış. worldCamera aynı gözden dünyaya bakar. */
-    update(dt, vehicle, steer, pos, quat, worldCamera) {
+    scene, camera, setCar, setScreen, mirrors,
+    get lift() { return seatAt.y - EYE.y; },
+    /** Ekrandaki nokta (piksel) orta ekrana denk geliyor mu? */
+    hitsScreen(x, y) { ray.setFromCamera(spot.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera); return ray.intersectObject(face).length > 0; },
+    /** Orta ekranın çerçevesinin sayfadaki yeri */
+    screenRect() {
+      const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+      for (const a of [-0.5, 0.5]) for (const b of [-0.5, 0.5]) {
+        corner.set(a * EDGE[0], b * EDGE[1], 0).applyQuaternion(face.quaternion).add(face.position).project(camera);
+        const x = ((corner.x + 1) / 2) * innerWidth, y = ((1 - corner.y) / 2) * innerHeight;
+        box.left = Math.min(box.left, x); box.right = Math.max(box.right, x); box.top = Math.min(box.top, y); box.bottom = Math.max(box.bottom, y);
+      }
+      return box;
+    },
+    /** Direksiyon, göstergeler ve bakış. head: baş dönüşü; dive: 0 sürücü gözü, 1 orta ekranın önü. worldCamera aynı gözden dünyaya bakar. */
+    update(dt, vehicle, steer, pos, quat, worldCamera, head, dive = 0) {
       const k = 1 - Math.exp(-12 * dt), v = vehicle.speed, kmh = Math.abs(v) * 3.6;
       turn += (steer * 2.3 - turn) * k; wheel.rotation.z = -turn;
       speedo(kmh / 200);
@@ -100,11 +131,17 @@ export function createCockpit() {
 
       look += (steer * 0.2 - look) * (1 - Math.exp(-4 * dt)); // viraja doğru hafif bakış
       camera.position.copy(EYE); camera.up.set(0, 1, 0);
-      camera.lookAt(EYE.x + Math.sin(look), EYE.y - 0.09, EYE.z + Math.cos(look));
+      const yaw = look + head.yaw, tilt = head.pitch - 0.09, flat = Math.cos(tilt);
+      camera.lookAt(EYE.x + Math.sin(yaw) * flat, EYE.y + Math.sin(tilt), EYE.z + Math.cos(yaw) * flat);
       camera.aspect = worldCamera.aspect; camera.fov = camera.aspect < 1 ? 82 : 66; camera.updateProjectionMatrix();
+      if (dive > 0) {
+        const t = dive * dive * (3 - 2 * dive), away = (EDGE[0] * innerHeight) / (2 * Math.tan((camera.fov * Math.PI) / 360) * panelWidth());
+        near.set(0, 0, away).applyQuaternion(face.quaternion).add(face.position); camera.position.lerp(near, t); camera.quaternion.slerp(aim.copy(face.quaternion), t);
+      }
+      camera.updateMatrixWorld();
       sun.position.copy(sunDir).applyQuaternion(inverse.copy(quat).invert()).multiplyScalar(5);
 
-      worldCamera.position.copy(seatAt).applyQuaternion(quat).add(pos);
+      worldCamera.position.copy(seatAt).add(camera.position).sub(EYE).applyQuaternion(quat).add(pos);
       worldCamera.quaternion.copy(quat).multiply(camera.quaternion);
       worldCamera.fov = camera.fov; worldCamera.updateProjectionMatrix();
     },

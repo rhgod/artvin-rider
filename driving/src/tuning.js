@@ -2,11 +2,12 @@
 import GUI from 'lil-gui';
 import { STYLES } from './styles.js';
 
-export function createTuning(garage) {
+export function createTuning(garage, mirrors) {
   const gui = new GUI({ title: 'Sürüş ayarları', width: Math.min(330, innerWidth - 32) });
   const values = { ...garage.setup() };
   const names = Object.fromEntries(Object.entries(STYLES).map(([id, s]) => [s.name, id])), state = { style: garage.style };
   gui.add(state, 'style', names).name('Sürüş versiyonu').onChange((id) => garage.setStyle(id));
+  gui.add(mirrors, 'on').name('Aynalar çalışsın (sürücü gözü)');
   const group = (title, rows, open) => {
     const f = gui.addFolder(title);
     for (const [k, name, min, max, step] of rows) f.add(values, k, min, max, step).name(name).onChange((v) => garage.tweak(k, v));

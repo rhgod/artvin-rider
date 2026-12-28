@@ -66,7 +66,11 @@ test('CR-V çakıl yokuşta ötekilerden iyi tırmanır', () => {
   assert.ok(crv > Math.max(golf, p2008) + 3, `${golf} ${p2008} ${crv}`);
 });
 
-test('motor sesi: doğru mertebe, kırpılma yok', () => { for (const [name, score] of soundScore()) assert.ok(score > 0.5, name); });
+test('motor sesi: doğru mertebe, kırpılma yok', () => {
+  // Motorun gürültüsü rastgeledir; ölçüm her çalıştırmada aynı çıksın diye sabit tohum kullanılır
+  const random = Math.random; let seed = 12345; Math.random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  try { for (const [name, score, value] of soundScore()) assert.ok(score > 0.5, `${name}: ${value}`); } finally { Math.random = random; }
+});
 
 test('ilk adımdan önce gösterge verileri hazır', () => {
   const sim = make();

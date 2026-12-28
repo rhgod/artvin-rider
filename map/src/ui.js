@@ -38,15 +38,21 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
   function navigate(target, quiet) {
     const a = nav.nearest(car.x, car.z), b = nav.nearest(target.x, target.z), r = nav.route(a.i, b.i);
     if (!r) { notice('Oraya giden bir yol yok', 2); return; }
-    goal = target; route = r; at = 0; astray = 0; said = -1; dirty = true; line = new Path2D(); r.pts.forEach((p, i) => i ? line.lineTo(p.x, p.z) : line.moveTo(p.x, p.z));
+    goal = target; route = r; at = 0; astray = 0; said = -1; dirty = true; trim();
     if (!quiet) notice(`${target.name}: ${far(r.length)}`, 2); card();
+  }
+  // Çizgi hep arabanın simgesinden başlar; geçilen kısım silinir
+  function trim() {
+    const p = route.pts, a = p[at], b = p[at + 1]; let next = b && (car.x - a.x) * (b.x - a.x) + (car.z - a.z) * (b.z - a.z) > 0 ? at + 1 : at;
+    while (next < p.length - 1 && Math.hypot(p[next].x - car.x, p[next].z - car.z) < 5) next++;
+    line = new Path2D(); line.moveTo(car.x, car.z); for (let i = next; i < p.length; i++) line.lineTo(p[i].x, p[i].z);
   }
   const cancel = () => { route = line = goal = null; dirty = true; turnBox.hidden = true; card(); };
   function follow(dt) {
     const p = route.pts; let best = Infinity, bi = at;
     for (let i = Math.max(0, at - 12); i < Math.min(p.length, at + 60); i++) { const d = (p[i].x - car.x) ** 2 + (p[i].z - car.z) ** 2; if (d < best) best = d, bi = i; }
     if (best > 45 * 45) { astray += dt; if (astray > 1.2) navigate(goal, true); return; } astray = 0;
-    at = bi; const left = route.length - p[at].s;
+    at = bi; trim(); const left = route.length - p[at].s;
     if (left < 25 && best < 900) { notice(`${goal.name}: vardın`, 3); cancel(); return; }
     const t = route.turns.find(q => q.s > p[at].s + 4), d = t ? t.s - p[at].s : left, k = Math.round(d / 10) + (t ? t.s : 0) * 1e4;
     if (k === said) return; said = k;
@@ -77,7 +83,7 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
   function drawMini(dt) {
     since += dt; if (since < .045) return; const step = since; since = 0;
     const size = small.clientWidth; if (!size) return; const r = Math.min(devicePixelRatio, 2), px = Math.round(size * r); if (small.width !== px) small.width = small.height = px;
-    const goalZoom = clamp(.62 - Math.abs(car.speed) * .012, .27, .62) * size / 190; zoom += (goalZoom - zoom) * (1 - Math.exp(-1.5 * Math.min(step, .2)));
+    const goalZoom = clamp(.62 - Math.abs(car.speed) * .012, .27, .62) * size / 225; zoom += (goalZoom - zoom) * (1 - Math.exp(-1.5 * Math.min(step, .2)));
     const turn = car.yaw - Math.PI, k = zoom * r, cx = px / 2, cy = px * .6;
     sc.setTransform(1, 0, 0, 1, 0, 0); sc.fillStyle = '#cfd6ae'; sc.fillRect(0, 0, px, px);
     sc.translate(cx, cy); sc.rotate(turn); sc.scale(k, k); sc.translate(-car.x, -car.z); draw(sc, k, { simple: true });

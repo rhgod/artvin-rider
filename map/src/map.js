@@ -8,7 +8,7 @@ import { buildTown } from './buildings.js';
 import * as LM from './landmarks.js';
 import { createShopSigns } from './shop-signs.js';
 
-const CH = 500;
+const CH = 500, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export async function loadArtvinMap({ base = './data/' } = {}) {
   const data = await loadMapData(base), { meta, bin, hit, groundAt, heightAt } = data;
@@ -82,6 +82,22 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
     }
   }
 
+  // --- Yol dokusu: bozuk asfaltta yama ve çukur, çakılda teker izi, toprakta çamurlu iz ve ortada ot ---
+  {
+    const by = new Map(), C = Object.fromEntries(Object.entries({ patch: '#3f4144', pale: '#77756f', hole: '#6d6252', rut: '#b9ae9b', loose: '#83786a', mud: '#5d432b', dry: '#99795a', weed: '#66803a' }).map(([k, v]) => [k, new THREE.Color(v)]));
+    for (const r of meta.roads) if (r.kind === 'road' && /broken|gravel|dirt/.test(r.surface)) for (let i = 1; i < r.pts.length; i++) {
+      const a = r.pts[i - 1], b = r.pts[i], q = Math.floor(a[0] / 700) + ',' + Math.floor(a[2] / 700), o = by.get(q) ?? by.set(q, { p: [], c: [] }).get(q), l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, nx = -(b[2] - a[2]) / l, nz = (b[0] - a[0]) / l, up = r.surface === 'broken' ? .035 : .045, R = n => hash(a[0] * .37 + n, b[2] * .53 + i);
+      const P = (t, w) => { const x = a[0] + (b[0] - a[0]) * t + nx * w, z = a[2] + (b[2] - a[2]) * t + nz * w, g = hit(x, z); return [x, (g?.y ?? a[1]) + up, z]; };
+      const add = (pts, col) => { if (pts.some(v => Math.abs(v[1] - a[1]) > 1.6)) return; for (let k = 2; k < pts.length; k++) for (const v of [pts[0], pts[k - 1], pts[k]]) { o.p.push(...v); o.c.push(col.r, col.g, col.b); } };
+      const strip = (w0, w1, col, j = .12) => add([P(0, w0 + (hash(i, w0) - .5) * j), P(0, w1 + (hash(i, w1) - .5) * j), P(1, w1 + (hash(i + 1, w1) - .5) * j), P(1, w0 + (hash(i + 1, w0) - .5) * j)], col);
+      const blob = (t, w, s, col, sides = 6) => add(Array.from({ length: sides }, (_, k) => { const e = k / sides * 6.283, m = s * (.7 + .6 * R(k + t * 9)); return P(t + Math.cos(e) * m / l, clamp(w + Math.sin(e) * m, -r.half + .1, r.half - .1)); }), col);
+      if (r.surface === 'broken') { if (R(1) < .5) { const w = (R(2) - .5) * r.half * 1.5, s = .5 + R(3) * .8, t = R(4) * .6; add([P(t, clamp(w - s, -r.half, r.half)), P(t, clamp(w + s, -r.half, r.half)), P(Math.min(1, t + .3 + R(5) * .3), clamp(w + s, -r.half, r.half)), P(Math.min(1, t + .3 + R(5) * .3), clamp(w - s, -r.half, r.half))], R(6) < .7 ? C.patch : C.pale); } if (R(7) < .4) blob(R(8), (R(9) - .5) * r.half * 1.6, .25 + R(10) * .4, C.hole); }
+      else if (r.surface === 'gravel') { for (const s of [-1, 1]) strip(s * 1.05 - .3, s * 1.05 + .3, C.rut); if (R(1) < .4) blob(R(2), (R(3) - .5) * r.half * 1.5, .3 + R(4) * .5, C.loose, 5); }
+      else { for (const s of [-1, 1]) strip(s * .95 - .32, s * .95 + .32, R(1) < .3 ? C.dry : C.mud); if (hash(Math.floor(i / 4), a[0] * 0 + r.pts[0][0]) < .8) strip(-.36, .36, C.weed, .4); if (R(5) < .16) blob(R(6), R(7) < .5 ? -.95 : .95, .55 + R(8) * .4, C.mud); }
+    }
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    for (const { p, c } of by.values()) if (p.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.name = 'yol dokusu'; m.receiveShadow = true; lod.push({ m, near: 0, far: 1100, c: g.boundingSphere.center }); group.add(m); }
+  }
   const { rails, blocks, poles } = data.barriers();
   scatter('oto korkuluk', Props.createGuardrailGeometry(), rails, 650); scatter('beton bariyer', Props.createBarrierGeometry(), blocks, 650); scatter('aydınlatma', Props.createPoleGeometry(), poles, 650);
 
@@ -90,7 +106,7 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
     const p = [], c = [], stones = PALETTE.stone.map(h => new THREE.Color(h).multiplyScalar(.8)), cap = new THREE.Color('#aaa79e'), pipe = new THREE.Color('#4b5a6b');
     const quad = (a, b, d, e, k) => { for (const v of [a, b, d, a, d, e]) { p.push(...v); c.push(k.r, k.g, k.b); } };
     for (const r of meta.roads) if (r.wall) for (const s of [-1, 1]) {
-      const at = r.pts.map((q, i) => { const a = r.pts[Math.max(0, i - 1)], b = r.pts[Math.min(r.pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, nx = -(b[2] - a[2]) / l * s, nz = (b[0] - a[0]) / l * s, o = r.half + (q[3] ?? 0) + 1.4, g = d => hit(q[0] + nx * (o + d), q[2] + nz * (o + d)), f = g(.4); if (!f || f.surface === 'asphalt' || [2, 5, 8].some(d => g(d)?.surface === 'asphalt')) return null; return { x: q[0] + nx * o, z: q[2] + nz * o, nx, nz, y: q[1], h: Math.min(11, Math.max(g(2.2)?.y ?? 0, g(4)?.y ?? 0) - q[1]) }; });
+      const at = r.pts.map((q, i) => { const a = r.pts[Math.max(0, i - 1)], b = r.pts[Math.min(r.pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, nx = -(b[2] - a[2]) / l * s, nz = (b[0] - a[0]) / l * s, o = r.half + (q[3] ?? 0) + 1.4, g = d => hit(q[0] + nx * (o + d), q[2] + nz * (o + d)), f = g(.4); if (!f || f.road || [2, 5, 8].some(d => g(d)?.road)) return null; return { x: q[0] + nx * o, z: q[2] + nz * o, nx, nz, y: q[1], h: Math.min(11, Math.max(g(2.2)?.y ?? 0, g(4)?.y ?? 0) - q[1]) }; });
       const ok = at.map(q => q && q.h > 2.4), run = ok.map((v, i) => v && (ok[i - 1] && (ok[i - 2] || ok[i + 1]) || ok[i + 1] && ok[i + 2]));
       const top = at.map((q, i) => { if (!run[i]) return 0; let h = 0, n = 0; for (let j = i - 2; j <= i + 2; j++) if (run[j]) h += at[j].h, n++; return q.y + h / n + .3; });
       for (let i = 1; i < at.length; i++) if (run[i] && run[i - 1]) {
@@ -109,8 +125,8 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
     const arrows = { 1: [], [-1]: [] }, rocks = [], center = meta.landmarks.center;
     for (const r of meta.roads) if (r.kind === 'road' && r.half > 3.5) for (let i = 4; i < r.pts.length - 4; i++) {
       const q = r.pts[i], b = r.pts[i + 1], l = Math.hypot(b[0] - q[0], b[2] - q[2]) || 1, ux = (b[0] - q[0]) / l, uz = (b[2] - q[2]) / l, half = r.half + (q[3] ?? 0), k = bend(r.pts, i), side = (s, o) => [q[0] - uz * s * (half + o), q[2] + ux * s * (half + o)];
-      if (Math.abs(k) > 1 / 48 && i % 2 === 0 && Math.hypot(q[0] - center[0], q[2] - center[2]) > 500) { const [x, z] = side(-Math.sign(k), 1.6), g = hit(x, z); if (g && g.surface !== 'asphalt' && Math.abs(g.y - q[1]) < 1.5) arrows[Math.sign(k)].push([x, g.y, z, 1, Math.atan2(-ux, -uz)]); }
-      if (r.wild) for (const s of [-1, 1]) if ((hit(...side(s, 6))?.y ?? 0) - q[1] > 4) for (let n = 0; n < 3; n++) if (hash(i * 3 + n, q[0] + s) < .22) { const [x, z] = side(s, .8 + hash(i, n + s) * 1.6), g = hit(x, z); if (g && g.surface !== 'asphalt') rocks.push([x, g.y - .1, z, .22 + hash(z, x) ** 2 * .6, hash(x, n) * 6]); }
+      if (Math.abs(k) > 1 / 48 && i % 2 === 0 && Math.hypot(q[0] - center[0], q[2] - center[2]) > 500) { const [x, z] = side(-Math.sign(k), 1.6), g = hit(x, z); if (g && g.road !== true && Math.abs(g.y - q[1]) < 1.5) arrows[Math.sign(k)].push([x, g.y, z, 1, Math.atan2(-ux, -uz)]); }
+      if (r.wild) for (const s of [-1, 1]) if ((hit(...side(s, 6))?.y ?? 0) - q[1] > 4) for (let n = 0; n < 3; n++) if (hash(i * 3 + n, q[0] + s) < .22) { const [x, z] = side(s, .8 + hash(i, n + s) * 1.6), g = hit(x, z); if (g && g.road !== true) rocks.push([x, g.y - .1, z, .22 + hash(z, x) ** 2 * .6, hash(x, n) * 6]); }
     }
     for (const d of [1, -1]) scatter('viraj levhası', Props.createChevronGeometry(d), arrows[d], 700);
     scatter('dökülen taş', Props.createRockGeometry(), rocks, 500, .1);
@@ -131,7 +147,7 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
     const p = [], c = [], tone = ['#a8948a', '#b5aa92', '#a39a92'].map(h => new THREE.Color(h)), kerb = new THREE.Color('#c9c7be'), q4 = (a, b, d, e, k) => { for (const v of [a, b, d, a, d, e]) { p.push(...v); c.push(k.r, k.g, k.b); } }, C = meta.landmarks.center;
     for (const r of meta.roads) if (r.kind === 'road' && !r.wall) for (const s of [-1, 1]) for (let i = 3; i < r.pts.length - 2; i++) {
       const a = r.pts[i - 1], b = r.pts[i]; if (Math.hypot(a[0] - C[0], a[2] - C[2]) > 600) continue; const l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, d = r.pts[i + 1], e = r.pts[i - 2], n = (u, v) => { const m = Math.hypot(v[0] - u[0], v[2] - u[2]) || 1; return [-(v[2] - u[2]) / m * s, (v[0] - u[0]) / m * s]; }, na = n(e, b), nb = n(a, d), P = (q, m, o, up) => { const x = q[0] + m[0] * o, z = q[2] + m[1] * o; return [x, (hit(x, z)?.y ?? q[1]) + up, z]; }, h = r.half + (a[3] ?? 0);
-      if (hit(a[0] + na[0] * (h + 1.6), a[2] + na[1] * (h + 1.6))?.surface === 'asphalt' || hit(b[0] + nb[0] * (h + 1.6), b[2] + nb[1] * (h + 1.6))?.surface === 'asphalt') continue;
+      if (hit(a[0] + na[0] * (h + 1.6), a[2] + na[1] * (h + 1.6))?.road || hit(b[0] + nb[0] * (h + 1.6), b[2] + nb[1] * (h + 1.6))?.road) continue;
       const f = (...q) => s > 0 ? q4(q[3], q[2], q[1], q[0], q[4]) : q4(...q), a0 = P(a, na, h + .08, .13), b0 = P(b, nb, h + .08, .13), a1 = P(a, na, h + 1.95, .13), b1 = P(b, nb, h + 1.95, .13); if (Math.abs(a1[1] - a0[1]) > .9 || Math.abs(b1[1] - b0[1]) > .9) continue;
       const ak = [a0[0], a0[1] - .2, a0[2]], bk = [b0[0], b0[1] - .2, b0[2]]; f(a0, b0, bk, ak, kerb); const m = (u, v, t) => u.map((x, k) => x + (v[k] - x) * t); for (let t = 0; t < 3; t++) { const u = m(a0, b0, t / 3), v = m(a0, b0, (t + 1) / 3), w = m(a1, b1, (t + 1) / 3), y = m(a1, b1, t / 3); f(u, y, w, v, tone[(i + t) % 3]); }
     }
@@ -150,7 +166,7 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
     if (r.kind === 'bridge') { const lo = Math.min(...r.pts.map(p => hit(p[0], p[2])?.y ?? 0)); const b = LM.createBridge(r.pts, r.half, { pierBottom: lo - 3 }); b.name = 'köprü'; group.add(b); }
   }
   const map = {
-    group, meta, routes: meta.routes, roads: meta.roads, groundAt, heightAt, put, hit,
+    group, meta, base, routes: meta.routes, roads: meta.roads, groundAt, heightAt, put, hit,
     colliders: data.colliders, track: id => createTrack(data, id),
     /** Rota başlangıcı: konum + bakış açısı (rotation.y, ileri = +Z). */
     spawn(id = 'savsat') { const p = meta.routes.find(r => r.id === id).points, a = p[4], b = p[7]; return { position: [a[0], a[1] + .6, a[2]], heading: Math.atan2(b[0] - a[0], b[2] - a[2]) }; },

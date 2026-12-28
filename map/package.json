@@ -6,7 +6,7 @@
     "dev": "vite --port 5181",
     "build": "vite build",
     "fetch": "node tools/fetch.mjs",
-    "map": "node tools/build-map.mjs",
+    "map": "node tools/build-map.mjs && node tools/chart.mjs",
     "test": "node tools/check.mjs"
   },
   "dependencies": {

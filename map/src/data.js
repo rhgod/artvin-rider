@@ -1,5 +1,5 @@
 // Harita verisi ve sorguları. Three.js bilmez; tarayıcıda, Node'da ve testlerde çalışır.
-const CH = 500, BIN = 20;
+const CH = 500, BIN = 20, ROAD = new Set(['asphalt', 'broken', 'dirt']); // çakıl ve beton banketle ortak, o yüzden burada yok
 export const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 /** Yolun i noktasındaki eğriliği (1/m); + sağa, - sola döner. */
@@ -28,17 +28,18 @@ export function createMapData(meta, bin) {
         const P = c.positions, [a, b, d] = [0, 1, 2].map(k => c.indices[t * 3 + k] * 3);
         const den = (P[b + 2] - P[d + 2]) * (P[a] - P[d]) + (P[d] - P[b]) * (P[a + 2] - P[d + 2]); if (!den) continue;
         const u = ((P[b + 2] - P[d + 2]) * (x - P[d]) + (P[d] - P[b]) * (z - P[d + 2])) / den, v = ((P[d + 2] - P[a + 2]) * (x - P[d]) + (P[a] - P[d]) * (z - P[d + 2])) / den, w = 1 - u - v;
-        if (u > -1e-4 && v > -1e-4 && w > -1e-4) return { y: u * P[a + 1] + v * P[b + 1] + w * P[d + 1], surface: SURF[c.surfaces[t]] };
+        if (u > -1e-4 && v > -1e-4 && w > -1e-4) return { y: u * P[a + 1] + v * P[b + 1] + w * P[d + 1], surface: SURF[c.surfaces[t]], road: ROAD.has(SURF[c.surfaces[t]]) };
       }
     }
     return null;
   }
-  function deck(x, z) {
-    for (const r of bridges) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], dx = b[0] - a[0], dz = b[2] - a[2], L = dx * dx + dz * dz, t = ((x - a[0]) * dx + (z - a[2]) * dz) / L; if (t >= 0 && t <= 1 && Math.abs((x - a[0]) * dz - (z - a[2]) * dx) / Math.sqrt(L) <= r.half) return a[1] + (b[1] - a[1]) * t; }
+  const deck = (x, z) => span(x, z)?.y ?? null;
+  function span(x, z) {
+    for (const r of bridges) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], dx = b[0] - a[0], dz = b[2] - a[2], L = dx * dx + dz * dz, t = ((x - a[0]) * dx + (z - a[2]) * dz) / L; if (t >= 0 && t <= 1 && Math.abs((x - a[0]) * dz - (z - a[2]) * dx) / Math.sqrt(L) <= r.half) return { y: a[1] + (b[1] - a[1]) * t, surface: r.surface, road: true }; }
     return null;
   }
   /** Zemin: { y, surface }. yMax verilirse köprünün altındayken arazi döner. */
-  const groundAt = (x, z, yMax = Infinity) => { const g = hit(x, z), d = deck(x, z); return d !== null && d <= yMax + 1 && (!g || d > g.y) ? { y: d, surface: 'asphalt' } : g; };
+  const groundAt = (x, z, yMax = Infinity) => { const g = hit(x, z), d = span(x, z); return d && d.y <= yMax + 1 && (!g || d.y > g.y) ? d : g; };
   const heightAt = (x, z, yMax) => groundAt(x, z, yMax)?.y ?? null;
 
   // --- Bariyer ve direk yerleri: [x, y, z, ölçek, rotY, rotZ], nesnenin boyu yerel X ekseninde ---
@@ -59,7 +60,7 @@ export function createMapData(meta, bin) {
         const f = acc / L, x = a[0] + ux * acc, z = a[2] + uz * acc, y = a[1] + (b[1] - a[1]) * f; dist += 4;
         for (const s of [-1, 1]) {
           const px = x - uz * s * (half + .75), pz = z + ux * s * (half + .75), down = hit(x - uz * s * (half + 9), z + ux * s * (half + 9)); if (!down) continue;
-          const g = hit(px, pz), gy = g?.y; if (gy === undefined || g.surface === 'asphalt' || Math.abs(gy - y) > 1.2 || onOther(px, pz, r)) continue;
+          const g = hit(px, pz), gy = g?.y; if (gy === undefined || g.road || Math.abs(gy - y) > 1.2 || onOther(px, pz, r)) continue;
           const ry = Math.atan2(-uz, ux) + (s > 0 ? Math.PI : 0), part = hash(Math.floor(dist / 72) + s * 7, r.pts[0][0]);
           if (y - down.y > 2.5 && part < guard(s)) (part < .16 && !r.wild ? blocks : rails).push([px, gy, pz, 1, ry, s > 0 ? -slope : slope]), part < .16 && !r.wild && blocks.push([px + ux * 2, gy + Math.tan(slope) * 2, pz + uz * 2, 1, ry, s > 0 ? -slope : slope]);
           else if (s > 0 && dist % 36 === 0 && Math.hypot(x - center[0], z - center[2]) < 1100) poles.push([px, gy, pz, 1, ry]);

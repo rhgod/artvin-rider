@@ -84,6 +84,14 @@ function ground(x, z) { // DEM + dere yatağı
 
 // Kavşaklar arası zincirler
 const VX = toXZ(...VALLEY)[0]; // vadi yolunun başladığı x
+// Yol türü: OSM'de yazıyorsa o; yazmıyorsa ana yol asfalt, ötekiler ana yoldan uzaklaştıkça bozulur (kural)
+const LEVEL = ['asphalt', 'broken', 'gravel', 'dirt'], tagged = t => /^(concrete|paving_stones|sett|concrete:.*)$/.test(t.surface ?? '') ? 'town' : /^(ground|dirt|earth|mud|grass)$/.test(t.surface ?? '') ? 'dirt' : /^(gravel|fine_gravel|unpaved|compacted|pebblestone)$/.test(t.surface ?? '') ? 'gravel' : t.surface === 'asphalt' ? /bad/.test(t.smoothness ?? '') ? 'broken' : 'asphalt' : null;
+const bigRoad = w => /trunk|primary|secondary/.test(cls(w.tags)), wear = {};
+{
+  const D = {}, Q = []; for (const n in G) if (G[n].some(e => bigRoad(e[2])) || hyp(P[n][0] - tc[0], P[n][1] - tc[1]) < 900) D[n] = 0, wear[n] = 0, Q.push([0, n]);
+  while (Q.length) { let m = 0; for (let i = 1; i < Q.length; i++) if (Q[i][0] < Q[m][0]) m = i; const [x, u] = Q.splice(m, 1)[0]; if (x > D[u]) continue; for (const [v, l, w] of G[u]) { const d = x + l; if (d < (D[v] ?? 1e12)) { D[v] = d; wear[v] = Math.max(d < 350 ? 0 : d < 1300 ? 1 : d < 3000 ? 2 : 3, Math.max(0, LEVEL.indexOf(tagged(w.tags))), D[u] ? wear[u] : 0); Q.push([d, v]); } } }
+}
+const surfaceOf = (w, a, b) => { const t = tagged(w.tags); return t ? [t, 'osm'] : bigRoad(w) ? ['asphalt', 'class'] : [LEVEL[Math.max(wear[a] ?? 3, wear[b] ?? 3)], 'rule']; };
 const E = {}; // kenar listesi
 for (const w of ways) for (let i = 1; i < w.nodes.length; i++) {
   const a = String(w.nodes[i - 1]), b = String(w.nodes[i]); if (a === b) continue;
@@ -91,14 +99,14 @@ for (const w of ways) for (let i = 1; i < w.nodes.length; i++) {
   const dr = Math.max(DR(...P[a]), DR(...P[b])), minor = !main(w), rt = onRoute.has([a, b].sort().join()) || onSpur.has([a, b].sort().join()) || DR(...P[a]) < DETAIL && spurs.some(q => hyp(P[a][0] - q.p[0], P[a][1] - q.p[1]) < 330);
   if (!rt && dr > (minor ? inTownR(...P[a]) ? 700 : 350 : DETAIL)) continue;
   const kind = w.tags.tunnel ? 'tunnel' : w.tags.bridge ? 'bridge' : 'road';
-  const e = { a, b, kind, half: cls(w.tags) === 'primary' && (P[a][0] + P[b][0]) / 2 < VX ? 3.6 : HALF[cls(w.tags)], name: w.tags.name ?? '', cls: cls(w.tags), surface: /gravel|ground|unpaved|dirt|compacted/.test(w.tags.surface ?? '') ? 'gravel' : 'asphalt', done: false };
+  const e = { a, b, kind, half: cls(w.tags) === 'primary' && (P[a][0] + P[b][0]) / 2 < VX ? 3.6 : HALF[cls(w.tags)], name: w.tags.name ?? '', cls: cls(w.tags), ...(([surface, src]) => ({ surface, src }))(surfaceOf(w, a, b)), done: false };
   (E[a] ??= []).push(e); (E[b] ??= []).push(e);
 }
-const key = e => e.kind + e.half + e.surface;
+const key = e => e.kind + e.half + e.surface + (e.src === 'rule');
 const isJ = n => E[n].length !== 2 || key(E[n][0]) !== key(E[n][1]);
 const chains = [];
 function walk(n, e) {
-  const c = { ids: [n], kind: e.kind, half: e.half, surface: e.surface, name: e.name, cls: e.cls };
+  const c = { ids: [n], kind: e.kind, half: e.half, surface: e.surface, src: e.src, name: e.name, cls: e.cls };
   while (!e.done) { e.done = true; n = e.a === n ? e.b : e.a; c.ids.push(n); if (isJ(n)) break; e = E[n].find(x => !x.done) ?? e; }
   chains.push(c);
 }
@@ -243,7 +251,7 @@ for (const set of [roadPoly, shPoly]) for (const p of set) p.bb = [Math.min(...p
 const Y = pts.map(([x, z]) => height(x, z));
 
 // ---------- 5. Yüzey sınıfı ----------
-export const SURF = ['asphalt', 'gravel', 'forest', 'grass', 'rock', 'town', 'meadow', 'shore', 'field', 'scree'];
+export const SURF = ['asphalt', 'gravel', 'forest', 'grass', 'rock', 'town', 'meadow', 'shore', 'field', 'scree', 'broken', 'dirt'];
 const poly = e => e.geometry.map(g => { const q = toXZ(g.lat, g.lon); return { X: q[0], Y: q[1] }; });
 const withBB = p => (p.bb = [Math.min(...p.map(a => a.X)), Math.max(...p.map(a => a.X)), Math.min(...p.map(a => a.Y)), Math.max(...p.map(a => a.Y))], p);
 const town = osm.filter(e => e.type === 'way' && /residential|commercial|industrial/.test(e.tags?.landuse ?? '')).map(e => withBB(poly(e)));
@@ -256,8 +264,8 @@ for (let t = 0; t < surf.length; t++) {
   const ux = pts[b][0] - pts[a][0], uy = Y[b] - Y[a], uz = pts[b][1] - pts[a][1], vx = pts[c][0] - pts[a][0], vy = Y[c] - Y[a], vz = pts[c][1] - pts[a][1];
   const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, slope = hyp(nx, nz) / (Math.abs(ny) + 1e-9);
   let s;
-  if (pip(roadPoly, x * S, z * S)) { nRoad++; if (slope > .3) steepRoad++; let m = null; for (const r of roadsNear(x, z, 12)) if (!m || r.raw < m.raw) m = r; s = m?.s.c.surface === 'gravel' ? 1 : 0; }
-  else if (pip(shPoly, x * S, z * S)) s = hyp(x - tc[0], z - tc[1]) < 620 ? 5 : 1;
+  if (pip(roadPoly, x * S, z * S)) { nRoad++; if (slope > .3) steepRoad++; let m = null; for (const r of roadsNear(x, z, 12)) if (!m || r.raw < m.raw) m = r; s = Math.max(0, SURF.indexOf(m?.s.c.surface)); }
+  else if (pip(shPoly, x * S, z * S)) { let m = null; for (const r of roadsNear(x, z, 12)) if (!m || r.raw < m.raw) m = r; s = hyp(x - tc[0], z - tc[1]) < 620 ? 5 : m?.s.c.surface === 'dirt' ? 3 : 1; }
   else {
     const rv = riverNear(x, z), k = cover(x, z), far = DR(x, z) > DETAIL + 150;
     if (rv && rv.d < 4) s = 7;
@@ -404,7 +412,8 @@ for (const [k, ts] of chunks) {
 }
 const treeOff = put(new Float32Array(trees));
 fs.writeFileSync(new URL('../public/data/terrain.bin', import.meta.url), Buffer.concat(bufs));
-const roads = chains.map(c => ({ name: c.name, cls: c.cls, kind: c.kind, half: c.half, surface: c.surface, wall: c.wall || undefined, wild: c.wild || undefined, pts: c.n.map(i => [r1(nodes[i].x), r1(nodes[i].y), r1(nodes[i].z), ...(nodes[i].ex > .05 ? [r1(nodes[i].ex)] : [])]) }));
+const roads = chains.map(c => ({ name: c.name, cls: c.cls, kind: c.kind, half: c.half, surface: c.surface, src: c.src, wall: c.wall || undefined, wild: c.wild || undefined, pts: c.n.map(i => [r1(nodes[i].x), r1(nodes[i].y), r1(nodes[i].z), ...(nodes[i].ex > .05 ? [r1(nodes[i].ex)] : [])]) }));
+{ const km = {}; for (const c of chains) { const k = c.surface + ' / ' + c.src; km[k] = (km[k] ?? 0) + c.len / 1000; } console.log('yol türü km (osm: gerçek kayıt, class: ana yol, rule: kural)', Object.fromEntries(Object.entries(km).sort().map(([k, v]) => [k, +v.toFixed(1)]))); }
 const routes = ROUTES.map(r => {
   const o = r.seq.map(({ k, c }) => [r1(nodes[k].x), r1(nodes[k].y), r1(nodes[k].z), r1(c.half + (nodes[k].ex ?? 0)), c.surface]);
   let len = 0; for (let j = 1; j < o.length; j++) len += hyp(o[j][0] - o[j - 1][0], o[j][2] - o[j - 1][2]);

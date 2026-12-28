@@ -7,7 +7,7 @@ const data = createMapData(JSON.parse(f('map.json')), b.buffer.slice(b.byteOffse
 let hole = 0, off = 0, bump = 0, obst = 0, worst = 0, prev = null; const at = [];
 for (const p of t.road) for (const o of [-.8, 0, .8]) {
   const g = data.groundAt(p.x + p.lx * p.half * o, p.z + p.lz * p.half * o); if (!g) { hole++; continue; }
-  const d = Math.abs(g.y - p.y); worst = Math.max(worst, d); if (d > .5) off++, at.push(p.s); if (!['asphalt', 'gravel'].includes(g.surface)) obst++;
+  const d = Math.abs(g.y - p.y); worst = Math.max(worst, d); if (d > .5) off++, at.push(p.s); if (!['asphalt', 'broken', 'gravel', 'dirt', 'town'].includes(g.surface)) obst++;
   if (o === 0) { if (prev !== null && Math.abs(g.y - prev) > .45) bump++, at.push(p.s); prev = g.y; }
 }
 let down = 0, tri = 0; for (const c of data.colliders()) for (let i = 0; i < c.indices.length; i += 3) { const [a, q, r] = [0, 1, 2].map(k => c.indices[i + k] * 3), v = c.vertices; tri++; if ((v[q + 2] - v[a + 2]) * (v[r] - v[a]) - (v[q] - v[a]) * (v[r + 2] - v[a + 2]) < 0) down++; }

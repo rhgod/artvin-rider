@@ -1,0 +1,113 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { Quaternion, Vector3 } from 'three';
+import { SURFACES } from './config.js';
+import { createTrack } from './track.js';
+import { DT, Simulation } from './simulation.js';
+import { createScene } from './scene.js';
+import { createChaseCamera } from './camera.js';
+import { createInput } from './input.js';
+import { createSound } from './sound.js';
+import { createTuning, loadConfig } from './tuning.js';
+import { autopilot } from './autopilot.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const BEST = 'artvin-rider-best-test';
+const clock = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+
+async function boot() {
+  await RAPIER.init();
+  const config = loadConfig(), track = createTrack(), sim = new Simulation(RAPIER, track, config);
+  const view = createScene($('game'), sim, track), chase = createChaseCamera(view.camera, track), sound = createSound();
+  const tuning = createTuning(config, () => sim.applyConfig());
+  let playing = false, noticeUntil = 0;
+
+  const notice = (text, seconds = 2) => { $('notice').textContent = text; $('notice').classList.add('on'); noticeUntil = performance.now() + seconds * 1000; };
+  const read = createInput((act) => {
+    if (act === 'tune') tuning.toggle();
+    if (!playing) return;
+    if (act === 'reset' && sim.state !== 'finished') sim.respawn();
+    if (act === 'camera') chase.next();
+    if (act === 'mute') notice(sound.toggle() ? 'Ses kapalı' : 'Ses açık', 1);
+  });
+  if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+
+  const start = () => {
+    sim.restart(); playing = true; sound.start();
+    $('menu').hidden = true; $('hud').hidden = false; $('touch').hidden = !document.body.classList.contains('touch');
+    $('start').blur();
+  };
+  $('start').addEventListener('click', start);
+  $('start').disabled = false; $('start').textContent = 'Sür';
+
+  function finish() {
+    let best = null;
+    try { best = Number(localStorage.getItem(BEST)) || null; if (!best || sim.time < best) localStorage.setItem(BEST, String(sim.time)); } catch { /* yoksay */ }
+    $('menu').querySelector('h1').textContent = 'Yayladasın!';
+    $('menu-text').textContent = `Süre ${clock(sim.time)}, düşüş ${sim.falls}. ${!best ? '' : sim.time < best ? `Yeni rekor! Önceki: ${clock(best)}` : `Rekorun: ${clock(best)}`}`;
+    $('start').textContent = 'Tekrar sür'; $('menu').hidden = false; $('touch').hidden = true; playing = false;
+  }
+
+  // Fizik sabit adımla ilerler, görüntü iki adım arasını yumuşatır.
+  const a = { p: new Vector3(), q: new Quaternion() }, b = { p: new Vector3(), q: new Quaternion() };
+  const pos = new Vector3(), quat = new Quaternion(), idle = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
+  let last = performance.now(), acc = 0, falls = 0, puff = 0;
+  const { car, wheels, body, tail } = view.model;
+
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.1); last = now; acc += dt;
+    const input = !playing ? idle : params.has('auto') ? autopilot(sim, 9) : read();
+    while (acc >= DT) {
+      a.p.copy(sim.vehicle.pos); a.q.copy(sim.vehicle.quat);
+      sim.step(input); acc -= DT;
+      if (sim.respawned) { sim.respawned = false; a.p.copy(sim.vehicle.pos); a.q.copy(sim.vehicle.quat); chase.snap(); }
+    }
+    const v = sim.vehicle;
+    b.p.copy(v.pos); b.q.copy(v.quat);
+    pos.lerpVectors(a.p, b.p, acc / DT); quat.slerpQuaternions(a.q, b.q, acc / DT);
+    car.position.copy(pos); car.quaternion.copy(quat);
+    v.wheels.forEach((w, i) => {
+      wheels[i].steer.position.set(w.local.x, w.local.y - w.length, w.local.z);
+      wheels[i].steer.rotation.y = w.steer; wheels[i].spin.rotation.x = w.spin;
+    });
+    body.position.y = 0;
+    tail.color.set(input.brake && v.speed > 0.5 ? '#ff3b2f' : '#5a1210');
+    view.cones.forEach((c, i) => { const t = sim.cones[i].translation(), r = sim.cones[i].rotation(); c.position.set(t.x, t.y, t.z); c.quaternion.set(r.x, r.y, r.z, r.w); });
+
+    puff += dt;
+    if (puff > 0.03) {
+      puff = 0;
+      for (const w of v.wheels) {
+        if (!w.grounded) continue;
+        const loose = w.surface === 'gravel' || w.surface === 'ground';
+        if (w.slip > 0.3 || (loose && !w.front && Math.abs(v.speed) > 6 && Math.random() < 0.6)) view.emit(w.point, loose ? '#b7a688' : '#e8e8e4');
+      }
+    }
+    view.updatePuffs(dt);
+    chase.update(dt, pos, quat, v.body.linvel(), sim.falling > 0, sim.index);
+    view.sun.target.position.copy(pos); view.sun.position.copy(pos).add({ x: -70, y: 110, z: -60 });
+    sound.update(v.speed, playing ? input.throttle : 0, v.skid);
+
+    if (sim.falls !== falls) { falls = sim.falls; if (falls) notice('Uçuruma düştün!', 2.4); }
+    if (noticeUntil && now > noticeUntil) { $('notice').classList.remove('on'); noticeUntil = 0; }
+    if (playing) {
+      $('time').textContent = clock(sim.time); $('falls').textContent = `Düşüş: ${sim.falls}`;
+      $('speed').textContent = Math.round(Math.abs(v.speed) * 3.6);
+      $('surface').textContent = v.grounded ? SURFACES[v.wheels.find((w) => w.grounded).surface].label : 'Havada';
+      const left = Math.max(0, track.finish - sim.near.s);
+      $('climb-fill').style.height = `${(100 * Math.min(1, sim.near.s / track.finish)).toFixed(1)}%`;
+      $('climb-text').textContent = `Yaylaya ${Math.round(left / 10) * 10} m`;
+      if (sim.state === 'finished') finish();
+    }
+    view.renderer.render(view.scene, view.camera);
+    requestAnimationFrame(frame);
+  }
+  if (params.has('auto')) window.artvin = { sim, view, track, start };
+  requestAnimationFrame(frame);
+}
+
+boot().catch((e) => {
+  console.error(e);
+  $('start').textContent = 'Oyun açılamadı';
+  $('menu-text').textContent = 'Tarayıcın 3D grafikleri açamadı. Güncel bir Chrome, Edge ya da Firefox ile dene.';
+});

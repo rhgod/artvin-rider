@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <title>Artvin Rider</title>
+  <meta name="description" content="Artvin'in dar dağ yollarında uçuruma düşmeden yaylaya varmaya çalıştığın low poly sürüş oyunu." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 28 13 6l6 11 3-5 8 16z' fill='%23356b45'/><path d='M13 6l3.500 6.400-3.500 2-3-2z' fill='white'/></svg>" />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud" hidden>
+    <div id="run"><b id="time">0:00.0</b><span id="falls">Düşüş: 0</span></div>
+    <div id="climb"><i id="climb-fill"></i><span id="climb-text"></span></div>
+    <div id="gauge"><b id="speed">0</b><span>km/sa</span><em id="surface"></em></div>
+    <p id="notice" role="status"></p>
+    <div id="buttons">
+      <button data-act="reset" title="Yola dön (R)">Yola dön</button>
+      <button data-act="camera" title="Kamera (C)">Kamera</button>
+      <button data-act="tune" title="Sürüş ayarları (T)">Ayarlar</button>
+      <button data-act="mute" title="Ses (M)">Ses</button>
+    </div>
+  </div>
+  <div id="touch" hidden>
+    <div><button data-key="left" aria-label="Sola">◀</button><button data-key="right" aria-label="Sağa">▶</button></div>
+    <div><button data-key="hand">El freni</button><button data-key="down">Fren</button><button data-key="up">Gaz</button></div>
+  </div>
+  <main id="menu">
+    <h1>Artvin Rider</h1>
+    <p id="menu-text">Yol dar, uçurum derin. Düşmeden yaylaya çık.</p>
+    <button id="start" disabled>Yükleniyor…</button>
+    <dl id="keys">
+      <div><dt>W A S D / oklar</dt><dd>Sürüş</dd></div>
+      <div><dt>Boşluk</dt><dd>El freni</dd></div>
+      <div><dt>R</dt><dd>Yola dön</dd></div>
+      <div><dt>T</dt><dd>Sürüş ayarları</dd></div>
+    </dl>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+// Takip kamerası. Araç düşerken yerinde kalıp aşağı bakar.
+import { Vector3 } from 'three';
+
+export function createChaseCamera(camera, track) {
+  const pos = new Vector3(), look = new Vector3(), dir = new Vector3(0, 0, 1), tmp = new Vector3();
+  let mode = 0, yaw = 0, snap = true;
+  return {
+    next() { mode = (mode + 1) % 3; snap = true; },
+    snap() { snap = true; },
+    update(dt, car, quat, vel, falling, hint) {
+      const fwd = tmp.set(0, 0, 1).applyQuaternion(quat);
+      if (mode === 2 && !falling) { // kaput kamerası
+        camera.position.set(0, 0.95, 0.45).applyQuaternion(quat).add(car);
+        look.set(0, 0.7, 12).applyQuaternion(quat).add(car);
+        camera.up.set(0, 1, 0).applyQuaternion(quat); camera.lookAt(look); camera.fov = 72; camera.updateProjectionMatrix();
+        snap = true; return;
+      }
+      camera.up.set(0, 1, 0);
+      const speed = Math.hypot(vel.x, vel.z);
+      // Bakış yönü: aracın burnu ile gidiş yönünün karışımı (kayarken güzel görünür)
+      let dx = fwd.x, dz = fwd.z;
+      if (speed > 4 && fwd.x * vel.x + fwd.z * vel.z > 0) { dx = fwd.x * 0.6 + (vel.x / speed) * 0.4; dz = fwd.z * 0.6 + (vel.z / speed) * 0.4; }
+      const want = Math.atan2(dx, dz);
+      let d = want - yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+      if (!falling) yaw += snap ? d : d * (1 - Math.exp(-5 * dt));
+      dir.set(Math.sin(yaw), 0, Math.cos(yaw));
+      const back = (mode ? 9.5 : 6.2) + Math.min(speed, 35) * 0.05, high = mode ? 4.6 : 2.5;
+      if (!falling) {
+        const y = snap ? car.y : pos.y + (car.y - pos.y) * (1 - Math.exp(-9 * dt));
+        pos.set(car.x, y, car.z);
+        camera.position.copy(pos).addScaledVector(dir, -back); camera.position.y += high;
+        const n = track.nearest(camera.position.x, camera.position.z, hint, 30);
+        camera.position.y = Math.max(camera.position.y, track.terrainHeight(camera.position.x, camera.position.z, n) + 0.9);
+        look.copy(pos).addScaledVector(dir, 5); look.y += 0.9;
+      } else look.lerp(car, 1 - Math.exp(-6 * dt));
+      camera.lookAt(look);
+      const fov = 60 + Math.min(speed, 38) * 0.4;
+      camera.fov += snap ? fov - camera.fov : (fov - camera.fov) * (1 - Math.exp(-4 * dt));
+      camera.updateProjectionMatrix(); snap = false;
+    },
+  };
+}

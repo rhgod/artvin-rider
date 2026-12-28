@@ -18,6 +18,7 @@ async function boot() {
   const wanted = params.get('harita') ?? 'test';
   if (MAPS[wanted]) $('menu-text').textContent = MAPS[wanted].intro;
   const [map] = await Promise.all([loadMap(wanted), RAPIER.init()]);
+  $('menu-text').textContent = map.intro;
   const BEST = `artvin-rider-best-${map.id}`;
   $('maps').hidden = Object.keys(MAPS).length < 2;
   $('maps').append(...Object.entries(MAPS).map(([id, m]) => {

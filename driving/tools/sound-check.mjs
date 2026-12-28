@@ -23,7 +23,7 @@ export function soundScore() {
     out.push([`${voice} baskın mertebe ateşleme`, +(top[0] % fire === 0), `${top[0]}`]);
     out.push([`${voice} pürüz`, within(dB(top[1] / off), 14, 35, 8), `${dB(top[1] / off).toFixed(0)} dB`]);
     // Küçük hoparlörün duyurduğu 300-1500 Hz bandında mertebeler gürültünün üstünde mi?
-    let h = 0, nz = 0; for (let o = Math.ceil(300 / order / fire); o * fire * order < 1500; o++) { h += band(x, o * fire * order); nz += band(x, (o + 0.37) * fire * order); }
+    let h = 0, nz = 0; for (let o = Math.ceil(300 / order / fire); o * fire * order < 1500; o++) { h += band(x, o * fire * order); nz += Math.sqrt([0.31, 0.37, 0.43, 0.57, 0.63, 0.69].reduce((t, f) => t + band(x, (o + f) * fire * order) ** 2, 0) / 6); } // tek frekansta gürültü şansa sıfıra yakın çıkabiliyor
     out.push([`${voice} orta bantta ton / hışırtı`, within(dB(h / nz), 12, 40, 10), `${dB(h / nz).toFixed(0)} dB`]);
     out.push([`${voice} orta bant ana tona göre`, within(dB(h / top[1]), -16, 0, 10), `${dB(h / top[1]).toFixed(0)} dB`]);
     const coast = render(voice, 1.5, () => [3000, 0]).slice(FS / 2), ld = 20 * Math.log10(rms(x) / rms(coast));

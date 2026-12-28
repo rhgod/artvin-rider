@@ -1,6 +1,7 @@
 // Oyun içi harita: minimap, M ile açılan büyük harita ve navigasyon. Uçuş modu: ui/fly.js
 import { createNav, SURFACE_NAMES } from './ui/nav.js';
 import { CSS } from './ui/style.js';
+import { flight } from './ui/fly.js';
 export { createFly } from './ui/fly.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -44,15 +45,15 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
   function follow(dt) {
     const p = route.pts; let best = Infinity, bi = at;
     for (let i = Math.max(0, at - 12); i < Math.min(p.length, at + 60); i++) { const d = (p[i].x - car.x) ** 2 + (p[i].z - car.z) ** 2; if (d < best) best = d, bi = i; }
+    if (best > 45 * 45) { astray += dt; if (astray > 1.2) navigate(goal, true); return; } astray = 0;
     at = bi; const left = route.length - p[at].s;
     if (left < 25 && best < 900) { notice(`${goal.name}: vardın`, 3); cancel(); return; }
-    astray = best > 45 * 45 ? astray + dt : 0; if (astray > 1.5) { astray = 0; navigate(goal, true); return; }
     const t = route.turns.find(q => q.s > p[at].s + 4), d = t ? t.s - p[at].s : left, k = Math.round(d / 10) + (t ? t.s : 0) * 1e4;
     if (k === said) return; said = k;
     const a = t && d < 900 ? t.ang : 0, sharp = Math.abs(a) > 125;
     turnBox.innerHTML = `<svg viewBox="0 0 34 34" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"${a < 0 ? ' style="transform:scaleX(-1)"' : ''}><path d="${!t && d < 200 ? 'M17 30V6M17 7h12l-4 5 4 5H17' : !a ? 'M17 30V6M9 14l8-8 8 8' : sharp ? 'M9 30V14a7 7 0 0 1 14 0v12M17 20l6 6 6-6' : 'M9 30V17a5 5 0 0 1 5-5h14M21 5l7 7-7 7'}"/></svg><div><b></b><span></span></div>`;
     turnBox.querySelector('b').textContent = far(d);
-    turnBox.querySelector('span').textContent = a ? `${sharp ? 'Keskin ' : ''}${a > 0 ? 'sağa' : 'sola'} dön${t.road ? ', ' + t.road : ''}` : t ? 'Düz devam et' : goal.name;
+    turnBox.querySelector('span').textContent = a ? `${sharp ? 'Keskin ' : ''}${a > 0 ? sharp ? 'sağa' : 'Sağa' : sharp ? 'sola' : 'Sola'} dön${t.road ? ', ' + t.road : ''}` : t ? 'Düz devam et' : goal.name;
     turnBox.hidden = false;
   }
 
@@ -150,8 +151,9 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
   return {
     toggle: () => toggle(), get open() { return open; }, get route() { return route; }, nav, spots, navigate, cancel,
     update(dt, p) {
+      const real = p; if (flight.on) p = flight;
       if (Math.abs(p.x - car.x) + Math.abs(p.z - car.z) > .5 || Math.abs(p.yaw - car.yaw) > .02) dirty = true; Object.assign(car, p);
-      if (route) follow(dt); if (open) drawMap(); else drawMini(dt);
+      if (route && p === real) follow(dt); if (open) drawMap(); else drawMini(dt);
     },
   };
 }

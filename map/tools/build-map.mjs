@@ -139,12 +139,21 @@ for (const r of ROUTES) {
   }
 }
 // Keskin dönüşlerde asfalt genişler (firketeler gerçekte de geniş)
-for (const r of ROUTES) {
-  const q = r.seq.map(s => nodes[s.k]), lock = q.map(() => false);
+const wideSeqs = [...ROUTES.map(r => r.seq), ...chains.filter(c => c.kind === 'road' && !onRoute.has([c.ids[0], c.ids[1]].sort().join())).map(c => c.n.map(k => ({ k, c })))];
+for (const seq of wideSeqs) {
+  const r = { seq }, q = seq.map(s => nodes[s.k]), lock = q.map(() => false);
   r.seq.forEach((s, i) => { if (s.c.kind !== 'road' || i < 3 || i > q.length - 4) for (let j = i - 1; j <= i + 1; j++) lock[j] = true; });
   const rad = i => { const [a, b, c] = [q[i - 2], q[i], q[i + 2]]; if (!a || !c) return 1e9; const A = hyp(a.x - b.x, a.z - b.z), B = hyp(b.x - c.x, b.z - c.z), C = hyp(a.x - c.x, a.z - c.z), s = Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)); return s < 1e-6 ? 1e9 : A * B * C / (2 * s); };
   for (let i = 2; i < q.length - 2; i++) if (!lock[i] && rad(i) < 24) { const w = rad(i) < 10 ? 11 : 5; for (let j = i - w; j <= i + w; j++) if (q[j] && !lock[j]) q[j].ex = Math.max(q[j].ex ?? 0, (rad(i) < 10 ? 3 : 1.8) * Math.min(1, (w + 1 - Math.abs(i - j)) / (w > 5 ? 7 : 3)) * clamp((24 - rad(i)) / 8, 0, 1)); }
 }
+const flares = [];
+// Dar açılı kavşaklarda ağız genişler: geri dönüş gibi sapan köy yollarına tek seferde girilebilsin
+{
+  const ends = {}, dirOf = q => { const a = nodes[q[0]], b = nodes[q[Math.min(3, q.length - 1)]], l = hyp(b.x - a.x, b.z - a.z) || 1; return [(b.x - a.x) / l, (b.z - a.z) / l]; };
+  for (const c of chains) if (c.kind === 'road') for (const q of [c.n, [...c.n].reverse()]) (ends[q[0]] ??= []).push({ c, q, d: dirOf(q) });
+  for (const k in ends) if (ends[k].length > 2) for (const e of ends[k]) { if (e.c.half >= 3.5 || e.q.length <= 4) continue; const o = ends[k].find(o => o !== e && o.c.half > e.c.half && o.d[0] * e.d[0] + o.d[1] * e.d[1] > .6); if (!o) continue; flares.push({ side: e.q.slice(0, 5), main: o.q.slice(0, 7), half: o.c.half, own: e.c.half }); e.q.slice(0, Math.min(5, e.q.length - 1)).forEach((n, i) => { nodes[n].ex = Math.max(nodes[n].ex ?? 0, [2, 3.2, 3, 2, 1][i]); }); }
+}
+const onLine = (n, q) => { let m = { d: 1e9 }; for (let i = 1; i < q.length; i++) { const a = nodes[q[i - 1]], b = nodes[q[i]], dx = b.x - a.x, dz = b.z - a.z, t = clamp(((n.x - a.x) * dx + (n.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = hyp(n.x - a.x - dx * t, n.z - a.z - dz * t); if (d < m.d) m = { d, y: a.y + (b.y - a.y) * t }; } return m; };
 // Yol boyu yükseklik profili: DEM'e yakın ama pürüzsüz
 for (const n of nodes) { n.d = dem(n.x, n.z); const rv = riverNear(n.x, n.z); if (rv && rv.d < 30) n.d = Math.max(n.d, rv.y + (rv.w > 3 ? 4.5 : 2) - Math.max(0, rv.d - 8) * .15); n.y = n.d; }
 for (let it = 0; it < 4000; it++) for (const n of nodes) { let s = 0; for (const k of n.nb) s += nodes[k].y; const K = 70; n.y = (n.w * n.d + K * s) / (n.w + K * n.nb.length); }
@@ -164,10 +173,16 @@ for (const c of chains) { c.route = onRoute.has([c.ids[0], c.ids[1]].sort().join
 {
   const rs = chains.filter(c => c.route).flatMap(c => c.n.slice(1).map((k, i) => [nodes[c.n[i]], nodes[k], c.half]));
   for (const c of chains) if (!c.route) for (const k of c.n) { const n = nodes[k]; if (n.fix) continue; for (const [a, b, h] of rs) { if (Math.abs(a.x - n.x) > 25 || Math.abs(a.z - n.z) > 25) continue; const dx = b.x - a.x, dz = b.z - a.z, t = clamp(((n.x - a.x) * dx + (n.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = hyp(n.x - a.x - dx * t, n.z - a.z - dz * t); const y = a.y + (b.y - a.y) * t; if (d < h + 3.5 && Math.abs(y - n.y) < 7 && d < (n.pd ?? 1e9)) n.pd = d, n.pin = y; } }
+  // Genişleyen ağız ana kolla aynı kotta başlar
+  for (const f of flares) { for (const k of f.main) nodes[k].fix = true; f.side.slice(1, 3).forEach(k => { const n = nodes[k], m = onLine(n, f.main); if (!n.fix && n.pin === undefined && m.d < f.half + f.own + 3) n.pin = m.y; }); }
   for (const n of nodes) if (n.pin !== undefined) { n.y = n.pin; n.fix = true; }
   for (let it = 0; it < 1500; it++) for (const n of nodes) if (!n.fix) { let q = 0; for (const k of n.nb) q += nodes[k].y; n.y = (n.w * n.d + 70 * q) / (n.w + 70 * n.nb.length); }
   for (let it = 0; it < 3000; it++) for (const c of chains) if (c.kind !== 'tunnel') for (let i = 1; i < c.n.length; i++) { const a = nodes[c.n[i - 1]], b = nodes[c.n[i]]; if (a.fix && b.fix) continue; const m = MAXG * 1.15 * hyp(a.x - b.x, a.z - b.z), d = b.y - a.y; if (Math.abs(d) > m) { const f = (Math.abs(d) - m) * Math.sign(d); if (a.fix) b.y -= f; else if (b.fix) a.y += f; else { a.y += f / 2; b.y -= f / 2; } } }
 }
+// Yan yollarda da tepe ve çukurlar yumuşar (düşey eğri yarıçapı en az 110 m); kavşak uçları yerinde kalır
+for (const c of chains) if (!c.route && c.kind === 'road') { const q = c.n.map(k => nodes[k]), hold = i => q[i].fix || i === 0 || i === q.length - 1; for (let it = 0; it < 4000; it++) { let any = false; for (let i = 1; i < q.length - 1; i++) { const [a, b, d] = [q[i - 1], q[i], q[i + 1]], l1 = hyp(b.x - a.x, b.z - a.z) || 1, l2 = hyp(d.x - b.x, d.z - b.z) || 1, e = a.y + (d.y - a.y) * l1 / (l1 + l2) - b.y, lim = l1 * l2 / 220; if (Math.abs(e) <= lim + .001) continue; const m = (Math.abs(e) - lim) * Math.sign(e) * .5; if (!hold(i)) b.y += m, any = true; if (!hold(i - 1)) a.y -= m / 2, any = true; if (!hold(i + 1)) d.y -= m / 2, any = true; } if (it % 4 === 0) for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i], m = MAXG * 1.15 * hyp(a.x - b.x, a.z - b.z), d = b.y - a.y; if (Math.abs(d) <= m + .01 || hold(i) && hold(i - 1)) continue; any = true; const f = (Math.abs(d) - m) * Math.sign(d); if (hold(i - 1)) b.y -= f; else if (hold(i)) a.y += f; else { a.y += f / 2; b.y -= f / 2; } } if (!any) break; } }
+// İki kol farklı kottaysa genişleme ötekinin üstüne taşmaz (basamak olmasın)
+for (const f of flares) for (const k of f.side) { const n = nodes[k], m = onLine(n, f.main); if (Math.abs(n.y - m.y) > .3) n.ex = clamp(m.d - f.half - f.own - 1.5, 0, n.ex ?? 0); }
 const grades = []; for (const c of chains) if (c.kind === 'road') for (let i = 1; i < c.n.length; i++) { const a = nodes[c.n[i - 1]], b = nodes[c.n[i]]; grades.push(Math.abs(a.y - b.y) / (hyp(a.x - b.x, a.z - b.z) || 1)); }
 grades.sort((a, b) => a - b); console.log('yol km', (chains.reduce((s, c) => s + c.len, 0) / 1000).toFixed(1), 'eğim %50/95/max', [.5, .95, .9999].map(p => (grades[Math.floor(grades.length * p)] * 100).toFixed(1)));
 

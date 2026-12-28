@@ -38,3 +38,14 @@ OSM'de çizilmemiş evler gerçek yerleşim alanlarının içine üretilmiştir 
 - `tools/config.mjs` içindeki `VILLAGES` listesindeki köylere rotadan çıkan gerçek yol (OSM) bütünüyle kurulur; `SPUR` o yolun iki yanındaki ayrıntılı arazinin genişliğidir. Yeni köy eklemek için adını (OSM'deki yazımıyla) listeye koyup `npm run map` çalıştırın.
 - Gerçek: köy adları, yerleri, yolları ve ayrım levhalarındaki uzaklıklar. Tahmin: evlerin, samanlıkların, çitlerin ve köy camilerinin yeri ve biçimi (evler ESA yapılı alanlarına ve açık yamaçlara dağıtılır), levha direklerinin yeri, merkezdeki meydan ve kaldırım düzeni.
 - `meta.buildings` içinde `k: 9` park etmiş arabadır (binalar gibi katıdır, ayrı çizilir).
+
+## Oyun içi harita, navigasyon ve uçuş (`src/ui.js`, `src/ui/`)
+- `createMapUI({ root, map, notice, teleport, flyTo })` minimapi, M haritasını ve navigasyonu; `createFly({ camera, canvas, map })` uçuş kamerasını verir. Bağlantıları `driving/src/main.js` içindedir.
+- `src/ui/nav.js` yol ağında en hızlı yolu bulur (yol türüne göre hız: `KMH`). `npm test` her köye yol tarifi çıktığını denetler.
+- Haritanın kabartma zemini `public/data/chart.png`, `npm run map` sırasında `tools/chart.mjs` ile üretilir.
+
+## Yol türleri
+`asphalt`, `town` (beton, parke), `broken` (bozuk asfalt), `gravel`, `dirt`. `roads[].src` kaynağını söyler:
+- `osm`: OpenStreetMap'te yazılı gerçek kayıt.
+- `class`: kaydı olmayan ana yol, asfalt sayılır.
+- `rule`: kaydı olmayan yan yol. Ana yoldan 350 m sonra bozuk asfalt, 1,3 km sonra çakıl, 3 km sonra toprak olur; daha kötü bir kayıtlı yoldan sonra iyileşmez.

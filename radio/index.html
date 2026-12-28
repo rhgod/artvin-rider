@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Artvin Rider radyo denemesi</title>
+<meta name="claude:search" content="Artvin Rider oyununun araba radyosu için 8-bit şarkı denemesi. Artvin türkülerini çalar, durdurur, şarkı değiştirir, ses düzeyini ve küçük araba hoparlörü etkisini ayarlar. Çay bahçeli piksel manzaranın üstünde notalar akar.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Rubik:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light;--bg:#0f5a3c;--deep:#0a3f2b;--ink:#fff7e3;--tea:#c8321f;--sun:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:17px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:#7fd0e0}
+main{max-width:860px;margin:auto;padding:24px 16px 48px}
+h1{font:700 clamp(34px,7vw,52px)/1.05 "Pixelify Sans",system-ui,sans-serif;margin:0 0 6px}
+p{margin:0 0 14px;max-width:65ch}
+.row{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;margin:22px 0}
+button{font:700 24px/1 "Pixelify Sans",system-ui,sans-serif;min-width:150px;min-height:60px;border:0;background:var(--tea);color:#fff;cursor:pointer;box-shadow:0 6px 0 #7d1a0f}
+button:active{transform:translateY(4px);box-shadow:0 2px 0 #7d1a0f}
+.songs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.songs button{font:600 16px/1.2 Rubik,system-ui,sans-serif;min-width:0;min-height:48px;padding:10px 16px;background:var(--deep);box-shadow:none}
+.songs button[aria-pressed=true]{background:var(--sun);color:#1c2b12}
+:focus-visible{outline:3px solid var(--sun);outline-offset:4px}
+label{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
+input{accent-color:var(--sun)}input[type=range]{width:min(220px,50vw);height:44px}input[type=checkbox]{width:24px;height:24px}
+.bar{display:flex;gap:4px;margin:0 0 8px}
+.bar div{background:var(--deep);padding:8px 0 8px 8px;font-size:14px;line-height:1.3;position:relative;overflow:hidden;white-space:nowrap}
+.bar i{position:absolute;inset:0;background:var(--tea);transform-origin:0 0;transform:scaleX(0)}.bar span{position:relative}
+</style>
+</head>
+<body>
+<canvas id="view" width="240" height="96" role="img" aria-label="Deniz, çay bahçeleri ve üstünden akan notalar"></canvas>
+<main>
+<h1 id="title"></h1>
+<p id="region"></p>
+<div class="songs" id="songs"></div>
+<div class="row">
+<button id="play">Çal</button>
+<button id="next">Sonraki</button>
+<label>Ses <input id="vol" type="range" min="0" max="100" value="60"></label>
+<label><input id="small" type="checkbox"> Küçük araba hoparlörü</label>
+</div>
+<div class="bar" id="bar"></div>
+</main>
+<script type="module">
+import { createRadio } from './src/radio.js';
+import { midi } from './src/notation.js';
+import ataBari from './songs/ata-bari.js';
+import karsida from './songs/karsida-cevirmeler.js';
+import cilveloy from './songs/cilveloy.js';
+{
+const $ = (id) => document.getElementById(id), g = $('view').getContext('2d'), W = 240, H = 96;
+const songs = [ataBari, karsida, cilveloy];
+let radio, song, fills, notes;
+function show(next) {
+  if (song === next) return;
+  song = next;
+  $('title').textContent = song.title; $('region').textContent = song.region;
+  $('bar').innerHTML = song.sections.map((s, i) => `<div style="flex:${(song.sections[i + 1]?.t ?? song.length) - s.t}"><i></i><span>${/\d/.test(s.name) ? s.name : '&nbsp;'}</span></div>`).join('');
+  fills = [...$('bar').querySelectorAll('i')];
+  const lead = new Set(song.events.filter((e) => e.voice === 'lead').map((e) => Math.floor(e.t)));
+  notes = song.events.filter((e) => e.voice === 'lead' || (e.voice === 'second' && !lead.has(e.t) && inRiff(e.t)));
+  [...$('songs').children].forEach((b, i) => b.setAttribute('aria-pressed', songs[i] === song));
+}
+const inRiff = (t) => /Giriş|Ara/.test(song.sections.findLast((s) => s.t <= t).name);
+$('songs').innerHTML = songs.map((s) => `<button>${s.title}</button>`).join('');
+show(songs[0]);
+function on() {
+  if (radio) return radio;
+  radio = createRadio({ ctx: new AudioContext(), songs, volume: $('vol').value / 100 });
+  radio.setSpeaker($('small').checked);
+  radio.onChange((s) => { $('play').textContent = s.playing ? 'Durdur' : 'Çal'; show(s.song); });
+  return radio;
+}
+$('play').onclick = () => on().toggle();
+$('next').onclick = () => { on().next(); radio.play(); };
+[...$('songs').children].forEach((b, i) => { b.onclick = () => { on().select(i); radio.play(); }; });
+$('vol').oninput = () => radio?.setVolume($('vol').value / 100);
+$('small').onchange = () => radio?.setSpeaker($('small').checked);
+
+const box = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function draw() {
+  const time = radio?.state.time ?? 0, now = time / song.step, go = still ? 0 : time * 14;
+  box('#8fd8e4', 0, 0, W, H); box('#ffd23f', 196, 8, 14, 14); box('#ffd23f', 193, 11, 20, 8);
+  for (let i = 0; i < 4; i++) { const x = ((i * 83 - go * 0.15) % 300 + 300) % 300 - 40; box('#fff', x, 12 + (i % 2) * 9, 26, 4); box('#fff', x + 6, 9 + (i % 2) * 9, 13, 3); }
+  for (let x = 0; x < W; x++) { // uzak dağlar, çay sıraları
+    const a = x + go * 0.3, b = x + go;
+    const far = 46 + 9 * Math.sin(a / 29) + 5 * Math.sin(a / 11), near = 66 + 6 * Math.sin(b / 37) + 3 * Math.sin(b / 15);
+    box('#4f9a86', x, far, 1, H);
+    box('#1f8a4c', x, near, 1, H);
+    for (let y = near + 3; y < H - 14; y += 5) box((Math.floor(b) % 7) ? '#35b061' : '#1f8a4c', x, y, 1, 2);
+  }
+  box('#3a3f47', 0, H - 13, W, 13); for (let i = -1; i < 14; i++) box('#fff7e3', i * 20 - (go * 1.6) % 20, H - 7, 9, 1);
+  const hop = song.events.some((e) => e.voice === 'dum' && now >= e.t && now < e.t + 1.5) && radio?.state.playing ? 1 : 0; // araba ölçü başında zıplar
+  box('#fff', 44, H - 19 - hop, 30, 7); box('#fff', 50, H - 25 - hop, 17, 6); box('#24506b', 52, H - 24 - hop, 6, 5); box('#24506b', 60, H - 24 - hop, 6, 5); box('#c8321f', 44, H - 18 - hop, 2, 2);
+  for (const x of [48, 65]) { box('#15181c', x, H - 14, 6, 6); box('#9aa3ad', x + 2, H - 12, 2, 2); }
+  for (const n of notes) { // notalar arabanın üstüne gelince çalar
+    const x = 60 + (n.t - now) * 5; if (x > W || x + n.d * 5 < 0) continue;
+    const y = 58 - (midi(n.note) - 62) * 2.6, on = now >= n.t && now < n.t + n.d;
+    box('#0a3f2b', x, y + 1, Math.max(2, n.d * 5 - 1), 4); box(on ? '#c8321f' : '#fff7e3', x, y, Math.max(2, n.d * 5 - 1), 4);
+  }
+  song.sections.forEach((s, i) => { const e = song.sections[i + 1]?.t ?? song.length; fills[i].style.transform = `scaleX(${Math.min(1, Math.max(0, (now - s.t) / (e - s.t)))})`; });
+  requestAnimationFrame(draw);
+}
+draw();
+}
+</script>
+</body>
+</html>

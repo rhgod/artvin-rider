@@ -118,7 +118,7 @@ test('uçuruma sürünce düşer ve yola geri gelir', () => {
 
 // Klavye gibi: tuşlar ya basılı ya değil, tepki 0.17 sn gecikmeli.
 test('klavye benzeri sürüşle yol bitirilebiliyor', () => {
-  for (const [name, c, a] of [['fun', FUN, 7], ['real', REALISTIC, 3.5]]) {
+  for (const [name, c, a] of [['fun', FUN, 6], ['real', REALISTIC, 3.5]]) {
     const sim = make(c), queue = [];
     let slide = 0;
     for (let t = 0; t < 300 && sim.state !== 'finished'; t += DT) {

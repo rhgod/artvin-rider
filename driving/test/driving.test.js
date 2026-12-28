@@ -82,6 +82,11 @@ for (const [name, c] of [['fun', FUN], ['real', REALISTIC]]) {
   });
 }
 
+test('ilk adımdan önce gösterge verileri hazır', () => {
+  const sim = make();
+  assert.ok(Number.isFinite(sim.near.s)); assert.equal(sim.offRoute, false);
+});
+
 test('geri vites ve yokuşta durma', async () => {
   const sim = make();
   run(sim, 3, { brake: 1 });

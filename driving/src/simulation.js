@@ -90,6 +90,7 @@ export class Simulation {
     this.falling = 0; this.stuck = 0;
     const pose = side || this.track.pose(this.index);
     this.vehicle.reset(pose);
+    this.near = this.track.nearest(pose.x, pose.z, side ? -1 : this.index); // ilk adımdan önce de okunabilsin
     this.sidePose = this.nextSide = side || null;
     this.trail = [];
     this.lastRoad = { x: pose.x, y: pose.y + 0.7, z: pose.z };

@@ -5,13 +5,14 @@ import Delaunator from 'delaunator';
 import CtMod from '@kninnug/constrainautor';
 import ClipperLib from 'clipper-lib';
 import { BBOX, toXZ, dem, cover } from './geo.mjs';
-import { ROUTES, DETAIL, RIVERS, TOWN, LANDMARKS, VALLEY, VILLAGES, SPUR, VILLAGE, QUARTERS, RENAME, CABINS, MOSQUE, MASTS } from './config.mjs';
+import { ROUTES, DETAIL, RIVERS, TOWN, LANDMARKS, VALLEY, VILLAGES, SPUR, VILLAGE, QUARTERS, RENAME, CABINS, MOSQUE, MASTS, LAKES } from './config.mjs';
 import { addLanes } from './lanes.mjs';
 import { PLACES } from './places.mjs';
 const Constrainautor = CtMod.default ?? CtMod;
 const osm = JSON.parse(fs.readFileSync(new URL('../data-src/osm.json', import.meta.url))).elements;
 for (const e of osm) if (RENAME[e.tags?.name] && e.tags.place) e.tags.name = RENAME[e.tags.name];
 for (const [name, lat, lon] of QUARTERS) osm.push({ type: 'node', id: name, lat, lon, tags: { name, place: 'neighbourhood', quarter: 1 } });
+for (const l of LAKES) osm.push({ type: 'node', id: l.name, lat: l.at[0], lon: l.at[1], tags: { name: l.name, place: 'lake' } });
 addLanes(osm);
 const HOUSES = JSON.parse(fs.readFileSync(new URL('../data-src/houses.json', import.meta.url)));
 let seed = 8; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -20,7 +21,7 @@ const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const [X0, Z1] = toXZ(BBOX[0], BBOX[1]), [X1, Z0] = toXZ(BBOX[2], BBOX[3]);
 const inside = (x, z, m = 0) => x > X0 + m && x < X1 - m && z > Z0 + m && z < Z1 - m;
 // ---------- 1. Yol ağı ----------
-const HALF = { trunk: 4.5, primary: 4.2, secondary: 3.9, tertiary: 3.2, unclassified: 2.7, residential: 2.7, track: 2.3 };
+const HALF = { trunk: 4.5, primary: 4.2, secondary: 3.9, tertiary: 3.2, unclassified: 2.7, residential: 2.7, track: 2.3, service: 2.3 };
 const cls = t => t.highway.replace('_link', '');
 const ways = osm.filter(e => e.tags?.highway);
 const P = {}, G = {};
@@ -54,11 +55,15 @@ const places = osm.filter(e => e.type === 'node' && e.tags?.place && e.tags.name
   while (Q.length) { let m = 0; for (let i = 1; i < Q.length; i++) if (Q[i][0] < Q[m][0]) m = i; const [x, u] = Q.splice(m, 1)[0]; if (x > D[u]) continue; for (const [v, l] of G[u]) if (x + l < (D[v] ?? 1e12)) { D[v] = x + l; to[v] = u; Q.push([x + l, String(v)]); } }
   for (const q of places) { let d = 1e9; for (const n in D) { const t = hyp(P[n][0] - q.p[0], P[n][1] - q.p[1]); if (t < d) d = t, q.n = n; } q.off = d; q.len = D[q.n]; q.path = [q.n]; while (to[q.path.at(-1)]) q.path.push(String(to[q.path.at(-1)])); q.j = q.path.at(-1); }
 }
-const spurs = places.filter(q => VILLAGES.includes(q.name) && q.path.length > 1), onSpur = new Set(spurs.flatMap(q => q.path.slice(1).map((n, i) => [q.path[i], n].sort().join())));
+const spurs = places.filter(q => (VILLAGES.includes(q.name) || q.kind === 'lake') && q.path.length > 1), onSpur = new Set(spurs.flatMap(q => q.path.slice(1).map((n, i) => [q.path[i], n].sort().join())));
 
 // Ana rotaya uzaklık (kaba ızgara)
 const RP = ROUTES.flatMap(r => r.nodes.flatMap((n, i) => { if (!i) return []; const a = P[r.nodes[i - 1]], b = P[n], k = Math.ceil(hyp(a[0] - b[0], a[1] - b[1]) / 40); return Array.from({ length: k }, (_, j) => [a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k]); }));
 const SP = spurs.flatMap(q => q.path.flatMap((n, i) => { if (!i) return [P[n]]; const a = P[q.path[i - 1]], b = P[n], k = Math.ceil(hyp(a[0] - b[0], a[1] - b[1]) / 40); return Array.from({ length: k }, (_, j) => [a[0] + (b[0] - a[0]) * (j + 1) / k, a[1] + (b[1] - a[1]) * (j + 1) / k]); }));
+for (const l of LAKES) { const [x, z] = toXZ(...l.at); for (let r = 60; r < 330; r += 80) for (let a = 0; a < 12; a++) SP.push([x + Math.cos(a / 6 * Math.PI) * r, z + Math.sin(a / 6 * Math.PI) * r]); }
+// Göller: kıyı OSM'den, su kotu DEM'den
+const lakes = LAKES.map(l => { const c = toXZ(...l.at), w = osm.filter(e => e.type === 'way' && e.tags?.natural === 'water').map(e => e.geometry.slice(0, -1).map(g => toXZ(g.lat, g.lon))).map(p => [Math.min(...p.map(q => hyp(q[0] - c[0], q[1] - c[1]))), p]).sort((a, b) => a[0] - b[0])[0]; if (!w || w[0] > 300) throw new Error('göl yok ' + l.name); const p = w[1], m = [p.reduce((a, q) => a + q[0], 0) / p.length, p.reduce((a, q) => a + q[1], 0) / p.length]; return { name: l.name, p, m, R: Math.max(...p.map(q => hyp(q[0] - m[0], q[1] - m[1]))), y: Math.min(dem(...m), ...p.map(q => dem(...q))) + .4 }; });
+const lakeNear = (x, z, far = 60) => { for (const l of lakes) { if (hyp(x - l.m[0], z - l.m[1]) > l.R + far) continue; let d = 1e9, c = false; for (let i = 0, j = l.p.length - 1; i < l.p.length; j = i++) { const a = l.p[i], b = l.p[j], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); d = Math.min(d, hyp(x - a[0] - dx * t, z - a[1] - dz * t)); if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } if (c || d < far) return { d: c ? -d : d, y: l.y }; } return null; };
 const DG = 100, dgw = Math.ceil((X1 - X0) / DG) + 1, dgrid = new Float32Array(dgw * (Math.ceil((Z1 - Z0) / DG) + 1)).fill(-1);
 const DR = (x, z) => { const i = clamp(Math.round((x - X0) / DG), 0, dgw - 1), j = clamp(Math.round((z - Z0) / DG), 0, dgrid.length / dgw - 1), k = j * dgw + i; if (dgrid[k] < 0) { let d = 1e9; for (const q of RP) d = Math.min(d, hyp(q[0] - X0 - i * DG, q[1] - Z0 - j * DG)); for (const q of SP) d = Math.min(d, DETAIL - SPUR + hyp(q[0] - X0 - i * DG, q[1] - Z0 - j * DG)); dgrid[k] = d; } return dgrid[k]; };
 const tc = toXZ(...TOWN.center), inTownR = (x, z) => hyp(x - tc[0], z - tc[1]) < TOWN.r;
@@ -81,7 +86,8 @@ for (const r of rivers) for (const q of r.q) { q.w = r.w; const k = Math.floor(q
 const riverNear = (x, z) => { let b = null, d = 60; const i = Math.floor(x / RC), j = Math.floor(z / RC); for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) for (const q of rhash.get((i + a) + ',' + (j + c)) ?? []) { const t = hyp(q.x - x, q.z - z) - q.w; if (t < d) d = t, b = q; } return b && { d, y: b.y, w: b.w }; };
 // Kale kayası DEM'de yumuşamış: model kendi kayasını getirir, altındaki arazi alçaltılır
 const KALE = LANDMARKS.castle && (() => { const [x, z] = toXZ(...LANDMARKS.castle); const y = Math.min(...RP.map(q => [hyp(q[0] - x, q[1] - z), dem(...q)]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(q => q[1])) + 20; return { x, z, y }; })();
-function ground(x, z) { // DEM + dere yatağı
+function ground(x, z) { const l = lakeNear(x, z, 45); return l ? l.d <= .2 ? l.y - .15 - Math.min(2.6, Math.max(0, -l.d) * .28) : clamp(ground0(x, z), l.y + Math.min(.5, l.d * .12), l.y + .6 + l.d * .8) : ground0(x, z); }
+function ground0(x, z) { // DEM + dere yatağı
   let h = dem(x, z); if (KALE) { const d = hyp(x - KALE.x, z - KALE.z); if (d < 90) h = Math.min(h, KALE.y - 5 + 1.1 * Math.max(0, d - 34)); }
   const r = riverNear(x, z); if (!r) return h;
   if (r.d < 1.5) return Math.min(h, r.y - (r.w > 3 ? 1.6 : .8));
@@ -97,7 +103,8 @@ const bigRoad = w => /trunk|primary|secondary/.test(cls(w.tags)), wear = {};
   const D = {}, Q = []; for (const n in G) if (G[n].some(e => bigRoad(e[2])) || hyp(P[n][0] - tc[0], P[n][1] - tc[1]) < 900) D[n] = 0, wear[n] = 0, Q.push([0, n]);
   while (Q.length) { let m = 0; for (let i = 1; i < Q.length; i++) if (Q[i][0] < Q[m][0]) m = i; const [x, u] = Q.splice(m, 1)[0]; if (x > D[u]) continue; for (const [v, l, w] of G[u]) { const d = x + l; if (d < (D[v] ?? 1e12)) { D[v] = d; wear[v] = Math.max(d < 350 ? 0 : d < 1300 ? 1 : d < 3000 ? 2 : 3, Math.max(0, LEVEL.indexOf(tagged(w.tags))), D[u] ? wear[u] : 0); Q.push([d, v]); } } }
 }
-const surfaceOf = (w, a, b) => { const t = tagged(w.tags); return t ? [t, 'osm'] : w.tags.lane && Math.max(wear[a] ?? 3, wear[b] ?? 3) < 2 ? ['town', 'rule'] : bigRoad(w) ? ['asphalt', 'class'] : [LEVEL[Math.max(wear[a] ?? 3, wear[b] ?? 3)], 'rule']; };
+const lakeRoad = Object.fromEntries(spurs.filter(q => q.kind === 'lake').flatMap(q => q.path.slice(1).map((n, i) => [[q.path[i], n].sort().join(), q.name])));
+const surfaceOf = (w, a, b) => { const t = tagged(w.tags), g = lakeRoad[[a, b].sort().join()]; if (!t && g && !bigRoad(w) && cls(w.tags) !== 'residential') return [g === 'Karagöl' || cls(w.tags) === 'tertiary' ? 'broken' : 'dirt', 'rule']; return t ? [t, 'osm'] : w.tags.lane && Math.max(wear[a] ?? 3, wear[b] ?? 3) < 2 ? ['town', 'rule'] : bigRoad(w) ? ['asphalt', 'class'] : [LEVEL[Math.max(wear[a] ?? 3, wear[b] ?? 3)], 'rule']; };
 const E = {}; // kenar listesi
 for (const w of ways) for (let i = 1; i < w.nodes.length; i++) {
   const a = String(w.nodes[i - 1]), b = String(w.nodes[i]); if (a === b) continue;
@@ -248,6 +255,7 @@ for (const set of [roadPoly, shPoly]) for (const p of set) {
   p.forEach((a, i) => { const b = p[(i + 1) % p.length], l = hyp(a.X - b.X, a.Y - b.Y) / S, n = Math.max(1, Math.round(l / 8)); for (let k = 0; k < n; k++) ids.push(add((a.X + (b.X - a.X) * k / n) / S, (a.Y + (b.Y - a.Y) * k / n) / S)); });
   ids.forEach((a, i) => { const b = ids[(i + 1) % ids.length]; if (a !== b) cons.push([a, b]); });
 }
+for (const l of lakes) { const ids = []; l.p.forEach((a, i) => { const b = l.p[(i + 1) % l.p.length], n = Math.max(1, Math.round(hyp(a[0] - b[0], a[1] - b[1]) / 7)); for (let k = 0; k < n; k++) ids.push(add(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n)); }); ids.forEach((a, i) => { const b = ids[(i + 1) % ids.length]; if (a !== b) cons.push([a, b]); }); }
 const edgePts = pts.length;
 for (const c of chains) if (c.kind === 'road') c.n.forEach((k, i) => { if (c.route || i % 2 === 0) add(nodes[k].x, nodes[k].z); if (c.route && i && i < c.n.length - 1) { const a = nodes[c.n[i - 1]], b = nodes[c.n[i + 1]], l = hyp(b.x - a.x, b.z - a.z) || 1; for (const o of [-.6, .6]) add(nodes[k].x - (b.z - a.z) / l * c.half * o, nodes[k].z + (b.x - a.x) / l * c.half * o); } });
 const W = X1 - X0, H = Z1 - Z0;
@@ -289,7 +297,7 @@ for (let t = 0; t < surf.length; t++) {
   else if (pip(shPoly, x * S, z * S)) { let m = null; for (const r of roadsNear(x, z, 12)) if (!m || r.raw < m.raw) m = r; s = hyp(x - tc[0], z - tc[1]) < 620 ? 5 : m?.s.c.surface === 'dirt' ? 3 : 1; }
   else {
     const rv = riverNear(x, z), k = cover(x, z), far = DR(x, z) > DETAIL + 150;
-    if (rv && rv.d < 4) s = 7;
+    if (rv && rv.d < 4 || lakeNear(x, z, 2.5)) s = 7;
     else if (slope > (far ? 1.35 : 1.1)) s = 4;
     else if (k === 60) s = slope > .7 ? 4 : 9;
     else if (k === 10) s = 2;
@@ -325,7 +333,7 @@ const real = buildings.length;
   for (const [n, h] of HOUSES.entries()) {
     let p = []; for (let i = 0; i < h.length; i += 2) p.push(toXZ(h[i], h[i + 1])); const c0 = mid(p); if (DR(...c0) > DETAIL - 40 || !inside(...c0, 30) || roadsNear(...c0, 4).some(t => t.raw < 0)) continue;
     const q = clip(p.map(a => ({ X: a[0], Y: a[1] })), clear); if (!q) continue; const A = Math.abs(Clipper.Area(q)) / S / S; if (A < 16) continue; if (Clipper.Area(q) < 0) q.reverse(); p = q.map(a => [a.X / S, a.Y / S]);
-    const m = mid(p), R = Math.max(...p.map(a => hyp(a[0] - m[0], a[1] - m[1]))); if (hit(...m, R) || KALE && hyp(m[0] - KALE.x, m[1] - KALE.z) < 60) continue; const rv = riverNear(...m); if (rv && rv.d < 4) continue;
+    const m = mid(p), R = Math.max(...p.map(a => hyp(a[0] - m[0], a[1] - m[1]))); if (hit(...m, R) || KALE && hyp(m[0] - KALE.x, m[1] - KALE.z) < 60) continue; const rv = riverNear(...m); if (rv && rv.d < 4 || lakeNear(...m, 8)) continue;
     const hs = p.map(a => height(...a)), top = Math.max(...hs), lo = Math.min(...hs); if (top - lo > 8) continue; put(...m, R);
     const r = (n * 7919 % 1000) / 1000, core = inTownR(...m), v = inV(...m), barn = A < 48 && !core, long = A > 230 && !core;
     const k = core ? A < 110 ? 2 : 0 : barn ? 3 : long ? 4 : r < (v ? .66 : .42) ? 2 : 3, lv = core ? A < 90 ? 2 : A < 160 ? 3 + n % 2 : 4 + n % 2 : k === 2 ? A > 75 && r * 10 % 1 < .3 ? 3 : 2 : 2;
@@ -431,7 +439,7 @@ for (let x = X0 + 5; x < X1; x += 11.5) for (let z = Z0 + 5; z < Z1; z += 11.5) 
   const nr = roadsNear(px, pz); let d = 1e9; for (const q of nr) d = Math.min(d, q.raw);
   if (d < 3.2 || KALE && hyp(px - KALE.x, pz - KALE.z) < 52) continue;
   if (bsegs.some(([a, b, w]) => { const dx = b.x - a.x, dz = b.z - a.z, t = clamp(((px - a.x) * dx + (pz - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1); return hyp(px - a.x - dx * t, pz - a.z - dz * t) < w + 6; })) continue;
-  const rv = riverNear(px, pz); if (rv && rv.d < 2) continue;
+  const rv = riverNear(px, pz); if (rv && rv.d < 2 || lakeNear(px, pz, 5)) continue;
   const k = cover(px, pz); let pr = k === 10 ? .72 : k === 20 ? .25 : k === 30 ? .05 : k === 40 ? .03 : k === 50 ? .07 : .02;
   if (rv && rv.d < 14 && rv.w > 3) pr = Math.max(pr, .4); if (d > 300) pr *= .5;
   if (r > pr) continue; const y = height(px, pz, nr);
@@ -487,7 +495,7 @@ const pylons = osm.filter(e => e.tags?.power === 'line').map(e => e.geometry.map
 const masts = MASTS.map(q => { const [x, z] = toXZ(...q); return [r1(x), r1(height(x, z)), r1(z)]; });
 const at = (lat, lon) => { const [x, z] = toXZ(lat, lon); return [r1(x), r1(height(x, z)), r1(z)]; };
 fs.writeFileSync(new URL('../public/data/map.json', import.meta.url), JSON.stringify({
-  attribution: '© OpenStreetMap contributors (ODbL) · Microsoft Building Footprints ve Road Detections (ODbL) · Copernicus DEM GLO-30 © DLR/Airbus, ESA · ESA WorldCover 2021 (CC BY 4.0)', surfaces: SURF, bounds: [X0, Z0, X1, Z1].map(r1), chunks: head, trees: { off: treeOff, n: trees.length / 5 }, rivers: rivers.map(r => ({ name: r.name, half: r.w, pts: r.q.map(q => [r1(q.x), r1(q.y), r1(q.z)]) })), roads, routes, buildings, villages, roadSigns, pylons, masts, fences, wood, spurs: spurs.map(q => q.path.map(n => P[n].map(r1))), signs: signs.map(s => ({ n: s.n, k: s.k, s: s.s, w: r1(s.w), h: s.h, at: s.at.map(r1), ry: +s.ry.toFixed(3) })),
+  attribution: '© OpenStreetMap contributors (ODbL) · Microsoft Building Footprints ve Road Detections (ODbL) · Copernicus DEM GLO-30 © DLR/Airbus, ESA · ESA WorldCover 2021 (CC BY 4.0)', surfaces: SURF, bounds: [X0, Z0, X1, Z1].map(r1), chunks: head, trees: { off: treeOff, n: trees.length / 5 }, rivers: rivers.map(r => ({ name: r.name, half: r.w, pts: r.q.map(q => [r1(q.x), r1(q.y), r1(q.z)]) })), roads, routes, buildings, villages, roadSigns, lakes: lakes.map(l => ({ name: l.name, y: r1(l.y), at: l.m.map(r1), p: l.p.map(q => q.map(r1)) })), pylons, masts, fences, wood, spurs: spurs.map(q => q.path.map(n => P[n].map(r1))), signs: signs.map(s => ({ n: s.n, k: s.k, s: s.s, w: r1(s.w), h: s.h, at: s.at.map(r1), ry: +s.ry.toFixed(3) })),
   landmarks: Object.fromEntries(Object.entries(LANDMARKS).filter(([, q]) => inside(...toXZ(...q), 20)).map(([k, q]) => [k, at(...q)]).map(([k, q]) => [k, k === 'castle' ? [q[0], r1(KALE.y), q[2]] : q])),
   places: osm.filter(e => e.type === 'node' && e.tags?.place && e.tags.name).map(e => ({ name: e.tags.name, kind: e.tags.place, at: at(e.lat, e.lon) })),
 }));

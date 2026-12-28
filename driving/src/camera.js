@@ -8,7 +8,18 @@ export function createChaseCamera(camera, track) {
   const pos = new Vector3(), look = new Vector3(), dir = new Vector3(0, 0, 1), tmp = new Vector3();
   let mode = 0, yaw = 0, snap = true;
   try { mode = Number(localStorage.getItem(KEY)) % VIEWS.length || 0; } catch { /* yoksay */ }
+  let spin = 0.75;
   return {
+    /** Menü: aracın çevresinde yavaşça dolanır, aracı menünün yanında bırakır. */
+    showcase(dt, car, yawCar) {
+      spin += dt * 0.12;
+      const a = yawCar + spin, wide = innerWidth > 900, r = wide ? 6 : 7.5;
+      camera.position.set(car.x + Math.sin(a) * r, car.y + 1.25, car.z + Math.cos(a) * r);
+      camera.up.set(0, 1, 0); camera.lookAt(car.x, car.y + 0.1, car.z);
+      camera.fov = 42; camera.setViewOffset(innerWidth, innerHeight, wide ? -Math.min(300, innerWidth * 0.2) : 0, wide ? 0 : innerHeight * 0.3, innerWidth, innerHeight);
+      snap = true;
+    },
+    set angle(v) { spin = v; },
     next() {
       mode = (mode + 1) % VIEWS.length; snap = true;
       try { localStorage.setItem(KEY, String(mode)); } catch { /* yoksay */ }

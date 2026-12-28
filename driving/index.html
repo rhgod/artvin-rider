@@ -13,10 +13,11 @@
   <div id="hud" hidden>
     <div id="run"><b id="time">0:00.0</b><span id="falls">Düşüş: 0</span></div>
     <div id="climb"><i id="climb-fill"></i><span id="climb-text"></span></div>
-    <div id="gauge"><b id="speed">0</b><span>km/sa</span><em id="surface"></em></div>
+    <div id="gauge"><b id="speed">0</b><span>km/sa</span><div id="revs"><strong id="gear">1</strong><u><i id="rev"></i></u></div><em id="surface"></em><em id="ride"></em></div>
     <p id="notice" role="status"></p>
     <div id="buttons">
       <button data-act="reset" title="Yola dön (R)">Yola dön</button>
+      <button data-act="garage" title="Araç ve sürüş versiyonu (V)">Araç</button>
       <button data-act="camera" title="Kamera (C)">Kamera</button>
       <button data-act="map" title="Harita (M)" hidden>Harita</button>
       <button data-act="fly" title="Uçarak gez (F)" hidden>Uç</button>
@@ -32,6 +33,11 @@
     <h1>Artvin Rider</h1>
     <p id="menu-text">Yol dar, uçurum derin. Düşmeden yaylaya çık.</p>
     <nav id="maps" aria-label="Harita" hidden></nav>
+    <section id="garage">
+      <div id="cars" role="group" aria-label="Araç"></div>
+      <div id="styles" role="group" aria-label="Sürüş versiyonu"></div>
+      <p id="pick-info"></p>
+    </section>
     <button id="start" disabled>Yükleniyor…</button>
     <dl id="keys">
       <div><dt>W A S D / oklar</dt><dd>Sürüş</dd></div>
@@ -40,7 +46,8 @@
       <div><dt>C</dt><dd>Kamera, sürücü gözü</dd></div>
       <div class="has-ui" hidden><dt>M</dt><dd>Harita, rota kurma</dd></div>
       <div class="has-ui" hidden><dt>F</dt><dd>Uçarak gez</dd></div>
-      <div><dt>T</dt><dd>Sürüş ayarları</dd></div>
+      <div><dt>V, 1-6</dt><dd>Araç, sürüş versiyonu</dd></div>
+      <div><dt>T</dt><dd>İnce ayar</dd></div>
     </dl>
   </main>
   <script type="module" src="./src/main.js"></script>

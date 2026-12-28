@@ -1,4 +1,6 @@
 // Yolu kendi süren basit sürücü. Testlerde ve ayar denemelerinde kullanılır.
+import { SURFACES } from './config.js';
+
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export function autopilot(sim, lateralAccel = 6) {
@@ -12,7 +14,7 @@ export function autopilot(sim, lateralAccel = 6) {
     const a = road[Math.min(road.length - 1, i + k)], b = road[Math.min(road.length - 1, i + k + 4)];
     const turn = Math.abs(Math.atan2(a.dx * b.dz - a.dz * b.dx, a.dx * b.dx + a.dz * b.dz));
     const curv = turn / (4 * track.step);
-    const safe = Math.sqrt(lateralAccel / Math.max(curv, 1e-3));
+    const safe = Math.sqrt((lateralAccel * (SURFACES[a.surface] ?? SURFACES.asphalt).grip) / Math.max(curv, 1e-3));
     target = Math.min(target, Math.sqrt(safe * safe + 2 * 4 * Math.max(0, k * track.step - 6)));
   }
   const dv = target - v.speed;

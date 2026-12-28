@@ -1,7 +1,7 @@
 // Fizik dünyası: zemin, bariyerler, dubalar, araç ve oyun kuralları.
 // Ekran gerektirmez; testler de aynı kodu Node üzerinde çalıştırır.
 import { Euler, Quaternion } from 'three';
-import { Vehicle } from './vehicle.js';
+import { RIDE, Vehicle } from './vehicle.js';
 
 export const DT = 1 / 120;
 const FALL_DEPTH = 7; // son bastığın yoldan bu kadar aşağı, dik bir inişle düşersen düştün sayılır
@@ -9,9 +9,9 @@ const FALL_SLOPE = 0.35; // daha yatık yerler (çayır, tarla) uçurum değildi
 const FALL_VIEW = 2.6; // düşüşü izleme süresi
 
 export class Simulation {
-  constructor(RAPIER, track, config) {
-    this.track = track; this.config = config;
-    const world = this.world = new RAPIER.World({ x: 0, y: -config.gravity, z: 0 });
+  constructor(RAPIER, track, setup) {
+    this.track = track; this.setup = setup;
+    const world = this.world = new RAPIER.World({ x: 0, y: -setup.gravity, z: 0 });
     world.timestep = DT;
     const flag = RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES;
 
@@ -54,19 +54,20 @@ export class Simulation {
       return body;
     });
 
-    this.vehicle = new Vehicle(RAPIER, world, config, (collider, x, z) => {
+    this.vehicle = new Vehicle(RAPIER, world, setup, (collider, x, z) => {
       const n = track.nearest(x, z, this.index);
       if (n.dist <= n.half + 0.05 && Math.abs(n.y - this.vehicle.pos.y) < 3) return n.surface;
       return track.surfaceAt?.(x, this.vehicle.pos.y, z) ?? 'ground';
     });
-    this.falls = 0;
+    this.falls = 0; this.clock = 0; this.lastFall = -99;
     this.restart();
   }
 
-  /** Panelden değer değişince. */
-  applyConfig() {
-    this.world.gravity = { x: 0, y: -this.config.gravity, z: 0 };
-    this.vehicle.applyConfig();
+  /** Araç, sürüş versiyonu, yük ya da panel değeri değişince. */
+  applySetup(setup) {
+    this.setup = setup;
+    this.world.gravity = { x: 0, y: -setup.gravity, z: 0 };
+    this.vehicle.applySetup(setup);
   }
 
   /** Baştan başla. */
@@ -93,7 +94,7 @@ export class Simulation {
     this.near = this.track.nearest(pose.x, pose.z, side ? -1 : this.index); // ilk adımdan önce de okunabilsin
     this.sidePose = this.nextSide = side || null;
     this.trail = [];
-    this.lastRoad = { x: pose.x, y: pose.y + 0.7, z: pose.z };
+    this.lastRoad = { x: pose.x, y: pose.y + RIDE, z: pose.z };
     this.offRoute = !!side;
     this.lookup = 0;
     this.respawned = true; // kamera buna bakıp yerine atlar
@@ -111,6 +112,7 @@ export class Simulation {
   }
 
   step(input) {
+    this.clock += DT;
     const v = this.vehicle, idle = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
     const locked = this.falling > 0;
     v.step(DT, locked ? idle : this.state === 'finished' ? { ...idle, brake: v.speed > 1 ? 0.7 : 0 } : input);
@@ -129,7 +131,11 @@ export class Simulation {
     if (this.state === 'running') this.time += DT;
     if (locked) {
       this.falling += DT;
-      if (this.falling > FALL_VIEW) this.respawn();
+      if (this.falling > FALL_VIEW) {
+        // Aynı yerde üst üste düşüyorsa dönüş noktası kötüdür: rotaya, biraz daha geriye al
+        if (this.clock - this.lastFall < 14) { this.sidePose = null; this.safeIndex = Math.max(this.track.startIndex, this.safeIndex - 10); }
+        this.lastFall = this.clock; this.respawn();
+      }
       return;
     }
 
@@ -161,7 +167,7 @@ export class Simulation {
       const whole = v.grounded === 4 && v.up.y > 0.9 && v.wheels.every((w) => w.surface !== 'ground');
       const o = this.nextSide;
       if (whole && (!o || Math.hypot(o.x - p.x, o.z - p.z) > 12)) {
-        this.nextSide = { x: p.x, y: p.y - 0.7, z: p.z, yaw: Math.atan2(v.forward.x, v.forward.z) };
+        this.nextSide = { x: p.x, y: p.y - RIDE, z: p.z, yaw: Math.atan2(v.forward.x, v.forward.z) };
         this.sidePose = o ?? this.nextSide;
       }
     }

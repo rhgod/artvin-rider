@@ -45,7 +45,7 @@ const frame = (r) => (u, y, v) => [r.c[0] + u * r.ux - v * r.uz, y, r.c[1] + u *
 /** Sheet colour for roof strip i: mostly the base, sometimes rusted. */
 function sheet(kind, rnd, i) {
   const k = 0.94 + rnd(i * 5 + 40) * 0.12;
-  if (kind <= 2 && rnd(i * 3 + 70) < 0.2) return tint(P.rust[i % 2], Math.round(k * 20) / 20);
+  if (kind <= 2 && rnd(i * 3 + 70) < 0.3) return tint(P.rust[i % 2], Math.round(k * 20) / 20);
   return tint(kind === 'shingle' ? P.shingle[i % 2] : P.roofs[kind], Math.round(k * 20) / 20);
 }
 
@@ -137,25 +137,25 @@ function addVillageHouse(walls, detail, roofs, r, b, rnd) {
   const depth = V > 2.6 ? 1.35 : 0, VB = V - depth; // balcony taken out of the footprint
   const floors = tall > 7.2 ? 2 : 1, y0 = Math.max(b.lo + 0.4, y1 - floors * 2.7);
   const set = rnd(6) < 0.75 ? P.timber : P.weathered, [t0, t1, t2] = set.map((h) => tint(h));
-  const stone = tint(P.surfaces.rock[Math.floor(rnd(7) * 3)]), glass = tint(P.glass[0]), frameCol = tint(rnd(8) < 0.4 ? '#d9dbd3' : P.timber[0]);
+  const stone = tint(P.stone[Math.floor(rnd(7) * 3)]), glass = tint(P.glass[0]), frameCol = tint(rnd(8) < 0.4 ? '#d9dbd3' : P.timber[0]);
   // sides seen from outside: [left corner, right corner]
   const sides = [[[-U, VB], [U, VB]], [[U, VB], [U, -V]], [[U, -V], [-U, -V]], [[-U, -V], [-U, VB]]];
   sides.forEach(([a, c], i) => {
     const L = Math.hypot(c[0] - a[0], c[1] - a[1]), d = [(c[0] - a[0]) / L, (c[1] - a[1]) / L], n = [-d[1], d[0]];
     const at = (s, y, o) => w(a[0] + d[0] * s + n[0] * o, y, a[1] + d[1] * s + n[1] * o);
     const face = (m, s0, s1, ya, yb, o, col) => m.quad(at(s0, ya, o), at(s1, ya, o), at(s1, yb, o), at(s0, yb, o), col);
-    face(walls, 0, L, b.lo, y0, 0.06, stone);
-    const k = Math.round((y1 - y0) / 0.45), h = (y1 - y0) / k;
+    face(walls, -0.06, L + 0.06, b.lo, y0, 0.06, stone);
+    const k = Math.round((y1 - y0) / 0.4), h = (y1 - y0) / k;
     for (let j = 0; j < k; j++) face(walls, 0, L, y0 + j * h, y0 + (j + 1) * h, 0, j % 2 ? t0 : t1);
-    for (const s of [0.12, L - 0.12]) face(detail, s - 0.13, s + 0.13, y0, y1, 0.09, t2); // interlocked log ends
+    for (const s of [0.05, L - 0.05]) face(detail, s - 0.14, s + 0.14, y0, y1, 0.09, t2); // interlocked log ends
     const bays = Math.max(1, Math.floor(L / 2.8));
     for (let f = 0; f < floors; f++) for (let q = 0; q < bays; q++) {
       const s = (L * (q + 0.5)) / bays, y = y1 - (f + 1) * 2.7, door = i === 0 && q === bays >> 1;
       face(detail, s - 0.56, s + 0.56, y + (door ? 0.05 : 0.85), y + 2.16, 0.05, frameCol);
       if (door) face(detail, s - 0.45, s + 0.45, y + 0.05, y + 2.05, 0.08, t2);
-      else { face(detail, s - 0.46, s - 0.04, y + 0.95, y + 2.06, 0.08, glass); face(detail, s + 0.04, s + 0.46, y + 0.95, y + 2.06, 0.08, glass); }
+      else face(detail, s - 0.44, s + 0.44, y + 0.97, y + 2.04, 0.08, glass);
     }
-    if (y0 - b.lo > 2.6 && i !== 2) face(detail, L * 0.3 - 0.5, L * 0.3 + 0.5, y0 - 2.1, y0 - 0.1, 0.1, t2);
+    if (y0 - b.lo > 2.6 && i % 2) face(detail, L * 0.3 - 0.5, L * 0.3 + 0.5, y0 - 2.1, y0 - 0.1, 0.1, t2);
   });
   if (depth) {
     const yf = y1 - 2.7, posts = Math.max(3, Math.round(U / 1.5) + 1);
@@ -177,9 +177,9 @@ function addVillageHouse(walls, detail, roofs, r, b, rnd) {
         walls.quad(p(a[0], b.lo, a[1]), p(c[0], b.lo, c[1]), p(c[0], y1, c[1]), p(a[0], y1, a[1]), t2);
       if (i < posts - 1) { // crossed rails
         const g = (2 * U - 0.14) / (posts - 1);
-        for (const [ya, yb] of [[0.06, 0.8], [0.8, 0.06]]) for (const s of [1, -1]) {
+        for (const [ya, yb] of [[0.06, 0.8], [0.8, 0.06]]) {
           const q = [p(0, yf + ya - 0.05, 0), p(g, yf + yb - 0.05, 0), p(g, yf + yb + 0.05, 0), p(0, yf + ya + 0.05, 0)];
-          if (s > 0) walls.quad(q[0], q[1], q[2], q[3], t0); else walls.quad(q[1], q[0], q[3], q[2], t0);
+          walls.quad(q[0], q[1], q[2], q[3], t0);
         }
       }
     }
@@ -201,7 +201,7 @@ function addVillageHouse(walls, detail, roofs, r, b, rnd) {
   chimney(roofs, r, u, -V * 0.25, roofY(u, V * 0.25), roofY(0, 0) + 0.6, stone);
 }
 
-function addBuilding(walls, detail, roofs, b, id) {
+function addBuilding(walls, detail, roofs, b, id, blocked) {
   const p = clean(b.p);
   if (p.length < 3) return;
   const rnd = (k) => hash(id * 7.31 + k), house = b.k === 2, r = minRect(p);
@@ -214,6 +214,7 @@ function addBuilding(walls, detail, roofs, b, id) {
   const len = p.map((q, i) => { const c = p[(i + 1) % p.length]; return Math.hypot(c[0] - q[0], c[1] - q[1]); });
   const longest = len.indexOf(Math.max(...len)), shop = !house && rows >= 3 && rnd(21) < 0.55;
   const awning = tint(P.awnings[Math.floor(rnd(22) * P.awnings.length)]);
+  const banded = !house && rnd(23) < 0.4, framed = rnd(24) < 0.5;
   p.forEach((q, i) => {
     const e = p[(i + 1) % p.length], L = len[i];
     const d = [(q[0] - e[0]) / L, (q[1] - e[1]) / L], n = [-d[1], d[0]]; // d = left to right seen from outside
@@ -221,11 +222,12 @@ function addBuilding(walls, detail, roofs, b, id) {
     const face = (m, s0, s1, y0, y1, o, c, ct) => m.quad(at(s0, y0, o), at(s1, y0, o), at(s1, y1, o), at(s0, y1, o), c, ct);
     face(walls, 0, L, b.lo, ySplit, 0, concrete);
     face(walls, 0, L, ySplit, b.hi, 0, low, wall);
-    const bays = Math.floor((L - 0.6) / (house ? 2.9 : 3.1)), shopSide = shop && L > 5 && (i === longest || L > len[longest] * 0.9);
+    if (blocked(at(L / 2, 0, 1.2), b)) return; // party wall
+    const bays = Math.floor((L - 0.6) / (house ? 3.4 : 3.7)), shopSide = shop && L > 5 && (i === longest || L > len[longest] * 0.9);
     const balconyBay = !house && bays >= 3 && rnd(i) < 0.65 ? Math.floor(rnd(i + 9) * (bays - 1)) : -1;
     for (let s = 0; s < rows; s++) {
       const y = b.hi - (s + 1) * STOREY, ground = s === rows - 1;
-      if (!house && L > 3 && !ground) face(detail, 0, L, y - 0.11, y + 0.11, 0.05, band);
+      if (banded && L > 3 && !ground) face(detail, 0, L, y - 0.11, y + 0.11, 0.05, band);
       if (ground && shopSide) {
         for (let k = 0; k < bays; k++) {
           const c = (L * (k + 0.5)) / bays, h = (L / bays) * 0.42;
@@ -239,7 +241,7 @@ function addBuilding(walls, detail, roofs, b, id) {
       const balc = balconyBay >= 0 && !ground;
       for (let k = 0; k < bays; k++) {
         const c = (L * (k + 0.5)) / bays, door = balc && k === balconyBay, w = door ? 0.95 : 0.62, y0 = y + (door ? 0.12 : 0.95);
-        if (!door) face(detail, c - w - 0.1, c + w + 0.1, y0 - 0.1, y + 2.38, 0.05, sill);
+        if (!door && framed) face(detail, c - w - 0.1, c + w + 0.1, y0 - 0.1, y + 2.38, 0.05, sill);
         face(detail, c - w, c + w, y0, y + 2.28, 0.08, glass[rnd(k * 3 + s * 17 + i * 5) < 0.2 ? 1 : 0]);
       }
       if (balc) {
@@ -255,7 +257,7 @@ function addBuilding(walls, detail, roofs, b, id) {
   });
   // two thirds bare sheet metal, the rest oxide red, red-brown or green
   const x = rnd(1), kind = x < 0.66 ? Math.floor((x / 0.66) * 3) : x < 0.82 ? 3 : x < 0.95 ? 4 : 5;
-  if (area(p) / r.A > 0.84) {
+  if (area(p) / r.A > 0.76) {
     const over = house ? 0.55 : 0.75;
     const y = rnd(4) < 0.68 ? gableRoof(roofs, r, b.hi, over, 0.36 + rnd(2) * 0.14, kind, rnd, low)
       : hipRoof(roofs, r, b.hi, over, 0.36 + rnd(2) * 0.1, kind, rnd);
@@ -267,11 +269,23 @@ function addBuilding(walls, detail, roofs, b, id) {
   }
 }
 
-/** Every town building merged into three meshes: walls, detail, roofs. */
+/** Every building except mosques (k 1), merged into three meshes: walls, detail, roofs. */
 export function buildTown(buildings) {
   const g = new THREE.Group(), walls = new Mesher(), detail = new Mesher(), roofs = new Mesher();
   g.name = 'town';
-  buildings.forEach((b, i) => { if (b.k !== 1) addBuilding(walls, detail, roofs, b, i); });
+  // coarse grid of footprints, to leave windows off walls that touch a neighbour of similar height
+  const grid = new Map(), C = 30, key = (x, z) => Math.floor(x / C) + ',' + Math.floor(z / C);
+  for (const b of buildings) {
+    const xs = b.p.map((a) => a[0]), zs = b.p.map((a) => a[1]);
+    for (let i = Math.floor(Math.min(...xs) / C); i <= Math.max(...xs) / C; i++) for (let j = Math.floor(Math.min(...zs) / C); j <= Math.max(...zs) / C; j++) {
+      const k = i + ',' + j;
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(b);
+    }
+  }
+  const inside = (p, x, z) => p.reduce((c, a, i) => { const b = p[(i + 1) % p.length]; return (a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0] ? !c : c; }, false);
+  const blocked = ([x, , z], self) => (grid.get(key(x, z)) ?? []).some((o) => o !== self && o.hi > self.hi - STOREY && inside(o.p, x, z));
+  buildings.forEach((b, i) => { if (b.k !== 1) addBuilding(walls, detail, roofs, b, i, blocked); });
   for (const [name, m] of Object.entries({ walls, detail, roofs })) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     if (name === 'detail') Object.assign(mat, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });

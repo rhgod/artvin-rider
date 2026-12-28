@@ -56,8 +56,14 @@ function flag(b, x, y, z, G, ry = 0) { // top corner at the hoist
 }
 
 // ---------- Şavşat Kalesi (Satlel) ----------
-const STONE = ['#7a6c58', '#8a7a62', '#685b4b', '#94846a', '#73675a', '#5d5347'], STONE_PALE = ['#a4977f', '#b0a48d', '#978a75'], TOPS = ['#a7a294', '#b3ada0', '#999386'];
-const ROCK = ['#6c655b', '#7a7266', '#5e584f', '#837a6b'], DRY = ['#8f8750', '#7d8246', '#9c9058'];
+const STONE_PALE = ['#a4977f', '#b0a48d', '#978a75'], TOPS = ['#a7a294', '#b3ada0', '#999386'];
+const WEATHER = ['#5f5446', '#786a56', '#85765f', '#978870'];
+const soft = (x, y) => { const h = (i, j) => { const q = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return q - Math.floor(q); }, i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), c = v * v * (3 - 2 * v); return lerp(lerp(h(i, j), h(i + 1, j), a), lerp(h(i, j + 1), h(i + 1, j + 1), a), c); };
+// Wall colour: slow weathering patches, darker towards the broken top, paler re-pointed stone near the foot.
+const masonry = (b, x, y, z, up, pale) => { const n = clamp(soft((x + z) * .16 + 40, y * .22 + 9) * 1.5 - .25, 0, 1), k = n * 3, i = Math.min(2, Math.floor(k)), col = C(WEATHER[i]).clone().lerp(C(WEATHER[i + 1]), k - i); if (up < .42 && soft((x - z) * .2 + 7, y * .5) < .3 + pale) col.lerp(C('#aa9d85'), .5); if (up > .72) col.multiplyScalar(.86); return b.tint(col, .045); };
+// One or two single stones standing slightly proud of a wall facet.
+const pebbles = (b, p0, p1, p3, normal, chance = .8) => { const eu = p1.clone().sub(p0), ev = p3.clone().sub(p0), lu = eu.length(), lv = ev.length(); eu.divideScalar(lu); ev.divideScalar(lv); for (let k = 0; k < 2; k++) { if (b.rnd() > chance) continue; const w = .35 + b.rnd() * .45, h = .22 + b.rnd() * .16, o = p0.clone().addScaledVector(eu, b.rnd() * Math.max(0, lu - w)).addScaledVector(ev, b.rnd() * Math.max(0, lv - h)).addScaledVector(normal, .09), q = (i, j) => o.clone().addScaledVector(eu, i * w).addScaledVector(ev, j * h); b.quad(q(0, 0), q(1, 0), q(1, 1), q(0, 1), b.pick(b.rnd() < .45 ? STONE_PALE : ['#52483c', '#5d5245', '#6a5e4f'], .06)); } };
+const ROCK = ['#6c655b', '#7a7266', '#5e584f', '#837a6b'], DRY = ['#857f55', '#74794a', '#8d8560'];
 
 // Ruined masonry wall along pts [x, z, top, bottom]; the outer side is on the right of travel (+Z when heading +X).
 function ruin(b, pts, { th = 1.7, step = 1.9, row = 1.9, jag = .7, batter = .05, inner = -1, pale = .12 } = {}) {
@@ -67,13 +73,13 @@ function ruin(b, pts, { th = 1.7, step = 1.9, row = 1.9, jag = .7, batter = .05,
   const rows = Math.max(1, Math.round(Math.max(...st.map(s => s[2] - s[3])) / row)), O = [], I = [];
   st.forEach((s, i) => {
     const n1 = dir(Math.max(0, i - 1), Math.max(1, i)), n2 = dir(Math.min(i, st.length - 2), Math.min(i + 1, st.length - 1)), l = Math.hypot(n1[0] + n2[0], n1[1] + n2[1]), nx = (n1[0] + n2[0]) / l, nz = (n1[1] + n2[1]) / l, m = Math.min(1.5, 1 / Math.max(.4, nx * n1[0] + nz * n1[1]));
-    const t = s[2] + (b.rnd() * 1.6 - 1) * jag, o = [], q = [];
+    const t = s[2] + (b.rnd() < .22 ? -1.5 : b.rnd() * .9 - .35) * jag, o = [], q = [];
     for (let j = 0; j <= rows; j++) { const y = lerp(s[3], t, j / rows), w = (th / 2 + (t - y) * batter + (b.rnd() - .5) * .16) * m; o.push(V(s[0] + nx * w, y, s[1] + nz * w)); const yi = lerp(Math.min(inner, t - .3), t, j / rows), wi = (th / 2 + (b.rnd() - .5) * .16) * m; q.push(V(s[0] - nx * wi, yi, s[1] - nz * wi)); }
     O.push(o); I.push(q);
   });
-  const shade = j => b.pick(b.rnd() < pale + (j < rows * .35 ? .12 : 0) ? STONE_PALE : STONE, .07), N = st.length - 1;
+  const N = st.length - 1, shade = (q, j) => masonry(b, q.x, q.y, q.z, j / rows, pale - .12);
   for (let i = 0; i < N; i++) {
-    for (let j = 0; j < rows; j++) { b.quad(O[i][j], O[i + 1][j], O[i + 1][j + 1], O[i][j + 1], shade(j)); b.quad(I[i + 1][j], I[i][j], I[i][j + 1], I[i + 1][j + 1], shade(j)); }
+    for (let j = 0; j < rows; j++) { b.quad(O[i][j], O[i + 1][j], O[i + 1][j + 1], O[i][j + 1], shade(O[i][j], j)); b.quad(I[i + 1][j], I[i][j], I[i][j + 1], I[i + 1][j + 1], shade(I[i][j], j)); if (rows > 2) pebbles(b, O[i][j], O[i + 1][j], O[i][j + 1], O[i][j].clone().sub(I[i][j]).setY(0).normalize()); }
     b.quad(O[i][rows], O[i + 1][rows], I[i + 1][rows], I[i][rows], b.pick(TOPS));
   }
   for (let j = 0; j < rows; j++) { b.quad(I[0][j], O[0][j], O[0][j + 1], I[0][j + 1], b.pick(TOPS)); b.quad(O[N][j], I[N][j], I[N][j + 1], O[N][j + 1], b.pick(TOPS)); }
@@ -85,16 +91,18 @@ export function createSavsatCastle() {
   const plan = [[-41, 9], [-36, 11], [-27, 11], [-21, 16], [-18, 20], [-14, 21.5], [-10, 19.5], [-4, 16], [3, 20], [15, 20], [23, 17], [30, 14], [37, 7.5], [40, -1], [38, -13], [30, -18.5], [22, -21], [10, -23.5], [-7, -23.5], [-21, -18.5], [-32, -9], [-41, 0]];
   const reach = a => { const dx = Math.cos(a), dz = Math.sin(a); let best = 20; for (let i = 0; i < plan.length; i++) { const [x1, z1] = plan[i], [x2, z2] = plan[(i + 1) % plan.length], ex = x2 - x1, ez = z2 - z1, det = dx * -ez + dz * ex; if (Math.abs(det) < 1e-6) continue; const t = (x1 * -ez + z1 * ex) / det, u = (dx * z1 - dz * x1) / det; if (t > 0 && u >= 0 && u <= 1) best = Math.max(best, t); } return best; };
   const N = 52, bell = (a, m, w) => Math.exp(-(((a - m) / w) ** 2)), rings = [];
-  const levels = [[25, -25], [18, -18.5], [12, -12.5], [7.5, -7.5], [3.2, -2.8], [.7, 0]]; // outward metres, height
+  const levels = [[21, -25], [15.5, -18.5], [11.5, -16.5], [9.5, -11], [6, -9], [4.4, -4.2], [2, -2.4], [.7, 0]]; // outward metres, height
   for (const [out, y] of levels) rings.push(Array.from({ length: N }, (_, i) => {
-    const a = i / N * Math.PI * 2, south = clamp(Math.sin(a) * 1.6, 0, 1), k = out < 1 ? 0 : 1, r = reach(a) + out * (1 - .32 * south) + (b.rnd() - .5) * k * (out > 4 ? 4 : 1.2);
+    const a = i / N * Math.PI * 2, south = clamp(Math.sin(a) * 1.6, 0, 1), k = out < 1 ? 0 : 1, r = reach(a) + out * (1 - .32 * south) + (b.rnd() - .5) * k * (out > 4 ? 3.2 : 1) + k * Math.min(out, 9) * .42 * (soft(a * 4.2 + 3, y * .07) - .5) * 2;
     const drop = -3.6 * south - 3.4 * bell(a, 2.2, .22); return V(Math.cos(a) * r, y === -25 ? y : y + drop * clamp(1 + (y + 3) / 22, 0, 1) * (out < 1 ? .72 : 1) + (b.rnd() - .5) * k * 1.8, Math.sin(a) * r);
   }));
-  for (const [f, y] of [[.86, 0], [.45, .5]]) rings.push(Array.from({ length: N }, (_, i) => { const a = i / N * Math.PI * 2, r = reach(a) * f - (f > .8 ? 1 : 0); return V(Math.cos(a) * r, y + (b.rnd() - .5) * .35, Math.sin(a) * r); }));
+  for (const [f, y] of [[.86, 0], [.62, .25], [.38, .7], [.16, .6]]) rings.push(Array.from({ length: N }, (_, i) => { const a = i / N * Math.PI * 2, r = reach(a) * f - (f > .8 ? 1 : 0); return V(Math.cos(a) * r, y + (b.rnd() - .5) * .35, Math.sin(a) * r); }));
   const nrm = V(0, 0, 0), e = V(0, 0, 0);
-  b.loft(rings, (i, j) => { if (j >= 6) return b.pick(['#a0957f', '#aca089', '#94896f']); if (j === 5) return b.pick(DRY); const k = (i + 1) % N; nrm.subVectors(rings[j + 1][i], rings[j][i]); e.subVectors(rings[j][k], rings[j][i]); nrm.cross(e).normalize(); return b.pick(nrm.y > .68 && b.rnd() < .75 ? DRY : ROCK, .1); });
+  b.loft(rings, (i, j) => { if (j >= 8) return b.tint('#a2977f', .035); if (j === 7) return b.pick(DRY); const k = (i + 1) % N; nrm.subVectors(rings[j + 1][i], rings[j][i]); e.subVectors(rings[j][k], rings[j][i]); nrm.cross(e).normalize(); return b.pick(nrm.y > .7 && b.rnd() < .8 ? DRY : ROCK, .07); });
   // Loose outcrops under the walls and the tower.
-  for (const [x, y, z, r] of [[-39, -3, 11, 3.6], [-33, -4, 13.5, 3.2], [-42.5, -4, 5, 3.6], [-1, -8, 21, 3], [7, -9, 24.5, 3.6], [13, -8, 24, 3], [21, -7, 21.5, 3.4], [29, -8, 19, 3.2], [36, -7, 13, 3.4], [41, -5, 3, 3]]) b.turn(x, z, [[y - r, r * 1.25], [y + r * .2, r * 1.05], [y + r * .75, r * .5]].map(([h, q]) => [h, q * (.85 + b.rnd() * .3)]), 7, () => b.pick(ROCK, .1));
+  for (const [x, y, z, r] of [[-39, -3, 11, 3.6], [-35, -5, 14, 2.8], [-42.5, -4, 5, 3.6], [-1, -8, 21, 3], [7, -9, 24.5, 3.6], [13, -8, 24, 3], [21, -7, 21.5, 3.4], [29, -8, 19, 3.2], [36, -7, 13, 3.4], [41, -5, 3, 3]]) { // broken blocks, each vertex moved on its own
+    const tw = b.rnd() * 6, lx = (b.rnd() - .5) * r * .7, lz = (b.rnd() - .5) * r * .7, rg = [[-1.3, 1.15], [-.2, 1], [.45, .8], [.9, .32]].map(([h, q], j) => Array.from({ length: 6 }, (_, i) => { const a = tw + i / 6 * Math.PI * 2, m = r * q * (.62 + b.rnd() * .62); return V(x + Math.cos(a) * m * 1.25 + lx * h, y + h * r + (j ? (b.rnd() - .5) * r * .4 : 0), z + Math.sin(a) * m * .85 + lz * h); })); b.loft(rg, () => b.pick(ROCK, .08));
+  }
 
   // Curtain walls, west gate to the east side, then the low north side.
   ruin(b, [[-31.5, 8, 3.4, -5], [-27, 9.5, 3, -6], [-20, 12, 4.4, -8]]);
@@ -103,11 +111,11 @@ export function createSavsatCastle() {
   ruin(b, [[37.8, -4, 14.5, -4], [37, -13, 13.2, -3], [32, -16.5, 11, -3]], { th: 2.1, jag: 1.6 });
   ruin(b, [[32, -16.5, 5, -3], [22, -19.5, 2.4, -3], [10, -22, 2, -3], [-7, -22, 1.8, -3], [-20, -17, 1.6, -3], [-30.5, -8.5, 2.4, -3], [-36, 0, 3, -3]], { th: 1.5, step: 2.8, row: 2.6 });
   // Half-round bastion, highest at the west and broken down to the east.
-  const arc = Array.from({ length: 9 }, (_, i) => { const a = Math.PI * (1.04 - i * 1.08 / 8); return [-14.8 + Math.cos(a) * 5.1, 13.5 + Math.sin(a) * 6, [8.6, 9.6, 9.8, 9.4, 9.2, 8.4, 7, 5.6, 4.2][i], -11]; });
+  const arc = Array.from({ length: 9 }, (_, i) => { const a = Math.PI * (1.04 - i * 1.08 / 8); return [-14.8 + Math.cos(a) * 5.1, 13.5 + Math.sin(a) * 6, [8.8, 10.4, 10.2, 9.2, 10.2, 8.2, 6.6, 5, 4][i], -11]; });
   ruin(b, arc, { pale: .34, batter: .06, jag: .5 });
   // Square bastion with squared corner stones and small windows.
   ruin(b, [[3.6, 12.5, 9.6, -7], [3.6, 18, 11, -8.5], [14, 18, 11.4, -8.5], [14, 14.5, 11.8, -7]], { batter: .03, jag: .5 });
-  for (const x of [2.55, 15.05]) for (let i = 0; i < 9; i++) b.box(x + (i % 2 ? .12 : -.12) * Math.sign(8 - x) * -1, -6.4 + i * 1.9, 18.98 + (8.2 - i * 1.9) * .03 - .1, .8, 1.1, .7, b.pick(['#a08c74', '#8d7862', '#b19d83']));
+  for (const x of [2.98, 14.62]) for (let i = 0; i < 9; i++) b.box(x + (i % 2 ? .1 : -.1), -6.2 + i * 1.85, 18.62 + (17 - i * 1.85) * .03, .75, 1.75, .6, b.pick(['#9a7a58', '#a07c56', '#8f7455'], .04));
   for (const [x, y] of [[6.3, 6.2], [9.2, 7.3], [11.6, 7.2]]) b.box(x, y, 18.95, .55, .7, .5, '#241f1a');
   b.box(12, 3.8, 19.02, .95, 1.7, .5, '#241f1a');
   b.box(-12.3, -5.2, 19.1, 1.5, 2.3, 1.6, '#241f1a', -.45); // breach at the foot of the round bastion
@@ -115,13 +123,17 @@ export function createSavsatCastle() {
   b.box(24.6, .6, 15.55, 5.4, 4.2, .9, '#4a4136', .32); b.box(24.4, 3.1, 15.3, 3.6, 1.4, .9, '#4a4136', .32);
 
   // West tower: tapering square plan with cut corners, sheet-metal shelter roof, white crescent and star.
-  const ring = (h, y) => { const c = h * .72, o = []; for (let s = 0; s < 4; s++) for (let k = 0; k < 4; k++) { const v = lerp(-c, c, k / 3), a = s * Math.PI / 2, x = h, z = v; o.push(V(T.x + x * Math.cos(a) - z * Math.sin(a), y, T.z + x * Math.sin(a) + z * Math.cos(a))); } return o; };
-  const R = 10; b.loft(Array.from({ length: R + 1 }, (_, j) => ring(lerp(4.1, 2.75, (j / R) ** .8), lerp(-3, 15.4, j / R)).map(v => v.add(V((b.rnd() - .5) * .14, 0, (b.rnd() - .5) * .14)))), (i, j) => b.pick(b.rnd() < (j < 4 ? .3 : .12) ? STONE_PALE : STONE, .08));
-  b.box(T.x, 15.75, T.z, 6.1, .22, 6.1, '#b9c4cc', 0, .1);
-  for (const [i, k] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) b.box(T.x + i * 2.4, 15.5, T.z + k * 2.4, .25, .7, .25, '#5a4634');
-  const westAt = (u, v) => { const y = 5.2 + v * 3.6, h = lerp(4.1, 2.75, clamp((y + 3) / 18.4, 0, 1) ** .8) + .14; return V(T.x - h, y, T.z + (u - .62) * 3.6); }; // read from the west, on the approach from the car park
-  emblem(b, westAt, WHITE);
-  b.box(T.x + 1, 8.6, T.z + 3.25, .8, 1.3, .5, '#241f1a'); b.box(T.x + 3.3, 6, T.z, .5, 1.8, .9, '#241f1a');
+  const TOP = 18.6, turn = -.44, half = y => lerp(4.8, 3.15, clamp((y + 3) / (TOP + 3), 0, 1) ** .85); // about 19 m tall above the rock
+  const ring = (h, y) => { const c = h * .72, o = []; for (let s = 0; s < 4; s++) for (let k = 0; k < 4; k++) { const v = lerp(-c, c, k / 3), a = s * Math.PI / 2 + turn, x = h, z = v; o.push(V(T.x + x * Math.cos(a) - z * Math.sin(a), y, T.z + x * Math.sin(a) + z * Math.cos(a))); } return o; };
+  const R = 10; b.loft(Array.from({ length: R + 1 }, (_, j) => ring(half(lerp(-3, TOP, j / R)), lerp(-3, TOP, j / R)).map(v => v.add(V((b.rnd() - .5) * .14, 0, (b.rnd() - .5) * .14)))), (i, j) => masonry(b, i * 2.1, j * 1.9, 0, j / R, .1));
+  for (let s = 0; s < 4; s++) for (let j = 1; j < 19; j++) { const y = -1 + j, h = half(y), a = s * Math.PI / 2 + turn, n = V(Math.cos(a), 0, Math.sin(a)), t = V(Math.sin(a), 0, -Math.cos(a)), p = V(T.x, y, T.z).addScaledVector(n, h).addScaledVector(t, -h * .7); pebbles(b, p, p.clone().addScaledVector(t, h * 1.4), p.clone().setY(y + .9), n, 1); }
+  const roof = (h, y) => Array.from({ length: 4 }, (_, k) => { const a = (k + .5) * Math.PI / 2 + turn; return V(T.x + Math.cos(a) * h * 1.414, y, T.z + Math.sin(a) * h * 1.414); });
+  b.loft([roof(3.3, TOP + .45), roof(3.75, TOP + .55), roof(3.75, TOP + .75)], '#5a3a28', { bottom: true }); b.loft([roof(3.8, TOP + .75), roof(.1, TOP + 1.7)], () => b.tint('#b9c4cc', .04));
+  for (const [i, k] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const c = Math.cos(turn), n = Math.sin(turn); b.box(T.x + (i * c - k * n) * 2.7, TOP + .2, T.z + (i * n + k * c) * 2.7, .28, .8, .28, '#5a3a28', -turn); }
+  // Points on a tower face: side 0 = the crescent face (west-south-west), 1 = the face to its left, and so on.
+  const onFace = (side, u, y, out) => { const a = Math.PI + turn + side * Math.PI / 2, h = half(y) + out; return V(T.x + Math.cos(a) * h - Math.sin(a) * u, y, T.z + Math.sin(a) * h + Math.cos(a) * u); };
+  emblem(b, (u, v) => onFace(0, (.62 - u) * 4.6, 6.6 + v * 4.6, .16), WHITE);
+  for (const [side, u, y, ww, hh] of [[3, .6, 10, .8, 1.4], [2, 0, 6.4, 1, 2]]) { const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, k]) => onFace(side, i * ww / 2, y + k * hh / 2, .14)); b.quad(q[3], q[2], q[1], q[0], '#241f1a'); }
   // Broken spur joining the tower to the enclosure.
   ruin(b, [[-32.5, 3.5, 8.2, -3], [-30.5, 8, 3.2, -5]], { jag: 1.2 });
 
@@ -165,7 +177,7 @@ export function createBridge(points, half, { pierBottom, spacing = 28 } = {}) {
   const top = [[h, 0], [h - .2, 0], [h - .34, 0], [.07, 0], [-.07, 0], [-h + .34, 0], [-h + .2, 0], [-h, 0]];
   extrude(D, top, (k, i, s) => k === 1 || k === 5 || (k === 3 && Math.floor(s / 5 + .01) % 2 === 0) ? LINE : ASPHALT[Math.floor(s / 15) % 2]);
   const g = h * .62; extrude(K, [[-h, 0], [-h, .2], [-h - .6, .2], [-h - .6, -.75], [-g - .5, -.95], [-g, -2.1], [g, -2.1], [g + .5, -.95], [h + .6, -.75], [h + .6, .2], [h, .2], [h, 0]], (k, i) => CONCRETE[(k + i) % 3]);
-  for (const f of [0, 1]) { const q = at(f ? L : 0), pr = [[-h - .6, .2], [-h - .6, -.75], [-g - .5, -.95], [-g, -2.1], [g, -2.1], [g + .5, -.95], [h + .6, -.75], [h + .6, .2]].map(([o, y]) => pos(q, o, Math.min(y, -.01))); for (let k = 1; k < pr.length - 1; k++) f ? b.tri(pr[0], pr[k], pr[k + 1], CONCRETE[0]) : b.tri(pr[0], pr[k + 1], pr[k], CONCRETE[0]); }
+  for (const f of [0, 1]) { const q = at(f ? L : 0), pr = [[-h - .6, .2], [-h - .6, -.75], [-g - .5, -.95], [-g, -2.1], [g, -2.1], [g + .5, -.95], [h + .6, -.75], [h + .6, .2]].map(([o, y]) => pos(q, o, Math.min(y, -.01))); const m = pos(q, 0, -.01); for (let k = 0; k < pr.length - 1; k++) f ? b.tri(m, pr[k + 1], pr[k], CONCRETE[0]) : b.tri(m, pr[k], pr[k + 1], CONCRETE[0]); }
   // Railings: posts with two rails.
   for (const side of [-1, 1]) { const o = side * (h + .36); for (const y of [.62, 1.08]) extrude(K, [[o + .05, y + .05], [o - .05, y + .05], [o - .05, y - .05], [o + .05, y - .05]], () => '#c3c7c8', true); const n = Math.max(2, Math.round(L / 2.4)); for (let i = 0; i <= n; i++) { const q = at(clamp(i / n * L, .08, L - .08)), p = pos(q, o, .64); b.box(p.x, p.y, p.z, .1, .98, .1, '#aeb3b5', q.ry); } }
   // Piers and end walls.
@@ -190,7 +202,7 @@ export function createMosque({ w = 16, d = 18, wall = 7 } = {}) {
   for (const y of rows) { for (const sg of [1, -1]) { const n = Math.max(2, Math.floor(D / 3.4)); for (let i = 0; i < n; i++) win(sg * w / 2, y, zc + ((i + .5) / n - .5) * D, sg * Math.PI / 2, 1.05, hh); } const m = Math.max(2, Math.floor(w / 3.4)); for (let i = 0; i < m; i++) { const x = ((i + .5) / m - .5) * w; win(x, y, -d / 2, Math.PI, 1.05, hh); if (Math.abs(x) > 1.4 || y > wall * .5) win(x, y, zf, 0, 1.05, hh); } }
   // Stepped base, drum with windows, lead dome and finial.
   const r = Math.min(w, D) * .39, y1 = wall + .35, y2 = y1 + s * .07, y3 = y2 + s * .11;
-  b.box(0, (y1 + y2) / 2, zc, r * 2.3, y2 - y1, r * 2.3, W[1]); b.turn(0, zc, [[y2, r * 1.06], [y3, r * 1.03], [y3 + .01, r * 1.1], [y3 + .3, r * 1.1]], 16, (i, j) => j > 0 ? TRIM : i % 2 ? GLASS : W[0]);
+  b.box(0, (y1 + y2) / 2, zc, r * 2.3, y2 - y1, r * 2.3, W[1]); b.turn(0, zc, [[y2, r * 1.06], [y3, r * 1.03], [y3 + .01, r * 1.1], [y3 + .3, r * 1.1]], 24, (i, j) => j > 0 ? TRIM : i % 2 ? GLASS : W[0]);
   const dome = (x, z, y, q, n, m, k = .86) => b.turn(x, z, Array.from({ length: m + 1 }, (_, j) => { const a = j / m * Math.PI / 2; return [y + Math.sin(a) * q * k, Math.max(.05, Math.cos(a) * q)]; }), n, i => LEAD[i % 3]);
   const alem = (x, y, z, k) => { b.turn(x, z, [[y - .2, .1 * k], [y + .5 * k, .16 * k], [y + .7 * k, .05 * k], [y + 1.1 * k, .13 * k], [y + 1.4 * k, .04 * k], [y + 1.7 * k, .04 * k]], 6, '#c9a227'); for (const side of [1, -1]) for (let i = 0; i < 8; i++) { const f = t => { const a = lerp(-Math.PI * 1.32, Math.PI * .32, t), wd = .17 * Math.sin(t * Math.PI); return [[.42, a], [.42 - wd, a]].map(([q, g]) => V(x + Math.cos(g) * q * k, y + 2.08 * k + Math.sin(g) * q * k, z)); }, [a, c] = f(i / 8), [e, g] = f((i + 1) / 8); side > 0 ? b.quad(c, a, e, g, '#c9a227') : b.quad(g, e, a, c, '#c9a227'); } };
   dome(0, zc, y3 + .3, r * 1.04, 16, 6); alem(0, y3 + .3 + r * .89, zc, clamp(s / 14, .7, 1.3));

@@ -5,7 +5,7 @@ import { createTrack } from './track.js';
 import { PALETTE } from './palette.js';
 import * as Props from './props.js';
 import { buildTown } from './buildings.js';
-const LM = Object.values(import.meta.glob('./landmarks.js', { eager: true }))[0] ?? {}; // GECICI
+import * as LM from './landmarks.js';
 
 const CH = 500;
 
@@ -76,20 +76,16 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
   // --- Binalar ve simge yapılar ---
   const put = (o, x, z, ry = 0, dy = 0) => { o.position.set(x, (hit(x, z)?.y ?? 0) + dy, z); o.rotation.y = ry; group.add(o); return o; };
   const town = buildTown(meta.buildings); town.name = 'binalar'; group.add(town);
-  for (const b of meta.buildings) if (b.k === 1 && LM.createMosque) {
+  for (const b of meta.buildings) if (b.k === 1) {
     // en uzun kenara göre hizala
     let best = [0, 0]; b.p.forEach((p, i) => { const q = b.p[(i + 1) % b.p.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > best[0]) best = [l, Math.atan2(-(q[1] - p[1]), q[0] - p[0])]; });
     const c = Math.cos(best[1]), s = Math.sin(best[1]), u = b.p.map(p => p[0] * c - p[1] * s), v = b.p.map(p => p[0] * s + p[1] * c), mm = a => [Math.min(...a), Math.max(...a)], [u0, u1] = mm(u), [v0, v1] = mm(v), cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
     const m = LM.createMosque({ w: u1 - u0, d: v1 - v0, wall: b.hi - b.lo }); m.position.set(cu * c + cv * s, b.lo, -cu * s + cv * c); m.rotation.y = best[1]; m.name = b.name ?? 'cami'; group.add(m);
   }
   const L = meta.landmarks;
-  if (L.castle && LM.createSavsatCastle) put(LM.createSavsatCastle(), L.castle[0], L.castle[2], 0).name = 'Şavşat Kalesi';
+  if (L.castle) { const k = LM.createSavsatCastle(); k.position.set(...L.castle); k.name = 'Şavşat Kalesi'; group.add(k); }
   for (const r of meta.roads) {
-    if (r.kind === 'bridge' && LM.createBridge) { const lo = Math.min(...r.pts.map(p => hit(p[0], p[2])?.y ?? 0)); const b = LM.createBridge(r.pts, r.half, { pierBottom: lo - 3 }); b.name = 'köprü'; group.add(b); }
-    if (r.kind === 'tunnel' && LM.createTunnelPortal) for (const [a, b] of [[r.pts[0], r.pts[1]], [r.pts.at(-1), r.pts.at(-2)]]) {
-      if (!meta.roads.some(q => q.kind === 'road' && [q.pts[0], q.pts.at(-1)].some(p => p[0] === a[0] && p[2] === a[2]))) continue;
-      const t = LM.createTunnelPortal(r.half); t.position.set(a[0], a[1], a[2]); t.rotation.y = Math.atan2(a[0] - b[0], a[2] - b[2]); t.name = 'tünel'; group.add(t);
-    }
+    if (r.kind === 'bridge') { const lo = Math.min(...r.pts.map(p => hit(p[0], p[2])?.y ?? 0)); const b = LM.createBridge(r.pts, r.half, { pierBottom: lo - 3 }); b.name = 'köprü'; group.add(b); }
   }
   const map = {
     group, meta, routes: meta.routes, roads: meta.roads, groundAt, heightAt, put, hit,
@@ -106,7 +102,7 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
 function decorate(map, L) {
   const { group, put, routes, hit } = map, main = routes[0].points;
   const nearest = q => main.reduce((m, p, i) => { const d = Math.hypot(p[0] - q[0], p[2] - q[2]); return d < m[1] ? [i, d] : m; }, [0, 1e9]);
-  const sign = (i, lines, kind, dir = 1) => { if (!LM.createSign) return; i = Math.max(1, Math.min(main.length - 2, i)); const a = main[i], b = main[i + dir], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, o = a[3] + 2.1, x = a[0] - (b[2] - a[2]) / l * o, z = a[2] + (b[0] - a[0]) / l * o; put(LM.createSign(lines, { kind }), x, z, Math.atan2(a[0] - b[0], a[2] - b[2])); };
+  const sign = (i, lines, kind, dir = 1) => { i = Math.max(1, Math.min(main.length - 2, i)); const a = main[i], b = main[i + dir], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, o = a[3] + 2.1, x = a[0] - (b[2] - a[2]) / l * o, z = a[2] + (b[0] - a[0]) / l * o; put(LM.createSign(lines, { kind }), x, z, Math.atan2(a[0] - b[0], a[2] - b[2])); };
   const ic = nearest(L.center)[0]; sign(ic - 60, ['ŞAVŞAT'], 'town'); sign(ic + 70, ['ARTVİN', 'ARDANUÇ'], 'direction');
   if (L.castle) sign(nearest(L.castle)[0] - 30, ['ŞAVŞAT KALESİ'], 'brown');
   for (const p of map.meta.places) if (p.kind === 'village') { const [i, d] = nearest(p.at); if (d < 500) sign(i - 25, [p.name.toLocaleUpperCase('tr')], 'town'); }

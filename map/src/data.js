@@ -3,8 +3,11 @@ const CH = 500, BIN = 20;
 export const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 export async function loadMapData(base = './data/') {
-  const [meta, bin] = await Promise.all([
-    fetch(base + 'map.json').then(r => r.json()), fetch(base + 'terrain.bin').then(r => r.arrayBuffer())]);
+  const get = async (name, kind, left = 3) => {
+    try { const r = await fetch(base + name); if (!r.ok) throw new Error(name + ' ' + r.status); return await r[kind](); }
+    catch (e) { if (left <= 1) throw e; await new Promise(f => setTimeout(f, 600)); return get(name, kind, left - 1); } // yarıda kesilen indirmeyi yeniden dene
+  };
+  const [meta, bin] = await Promise.all([get('map.json', 'json'), get('terrain.bin', 'arrayBuffer')]);
   return createMapData(meta, bin);
 }
 

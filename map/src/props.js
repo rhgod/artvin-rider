@@ -144,14 +144,14 @@ export function createConiferGeometry() {
 export function createBroadleafGeometry() {
   const m = new Mesher();
   const [dark, mid, light] = P.broadleaf.map((h) => tint(h));
-  m.tube([0, -0.6, 0], [0.1, 3.4, 0], 0.3, 0.2, 3, tint(P.timber[2]));
-  const shade = (x, y) => (y < 4.6 ? mix(dark, mid, (y - 2) / 2.6) : mix(mid, light, (y - 4.6) / 4));
+  m.tube([0, -0.6, 0], [0.1, 2.9, 0], 0.34, 0.24, 3, tint(P.weathered[2]));
+  const shade = (x, y) => (y < 4.2 ? mix(dark, mid, (y - 1.4) / 2.8) : mix(mid, light, (y - 4.2) / 4.2));
   m.blob(new THREE.IcosahedronGeometry(1), (x, y, z) => {
-    const k = 1 + jitter(x, y, z) * 0.32;
-    return [x * 3.0 * k - 0.2, 5.3 + y * 3.4 * k, z * 2.8 * k];
+    const k = 1 + jitter(x, y, z) * 0.5;
+    return [x * 3.1 * k - 0.5, 5.1 + y * 3.5 * k, z * 2.9 * k];
   }, shade);
   m.blob(new THREE.OctahedronGeometry(1), (x, y, z) =>
-    [1.6 + (x * 0.8 + z * 0.6) * 2.1, 4.5 + y * 1.9, 0.9 + (z * 0.8 - x * 0.6) * 2.0], shade);
+    [1.7 + (x * 0.8 + z * 0.6) * 2.3, 4.1 + y * 2.2, 0.8 + (z * 0.8 - x * 0.6) * 2.2], shade);
   return m.geometry();
 }
 
@@ -271,13 +271,21 @@ export function createBeehiveGeometry() {
   return m.geometry();
 }
 
-/** Hand-built meadow haystack around a pole. */
+/** Hand-built meadow haystack around a pole: slumped layers, 73 triangles. */
 export function createHayGeometry() {
-  const m = new Mesher(), a = tint('#b79c55'), b = tint('#cdb468'), c = tint('#8f7a41');
-  m.tube([0, -0.2, 0], [0, 0.9, 0], 1.0, 1.25, 7, c, { cTop: a });
-  m.tube([0, 0.9, 0], [0, 2.2, 0], 1.25, 0.72, 7, a, { cTop: b });
-  m.tube([0, 2.2, 0], [0, 3.0, 0], 0.72, 0, 7, b);
-  m.tube([0, 2.8, 0], [0.05, 3.6, 0], 0.04, 0.03, 3, tint(P.timber[0]));
+  const m = new Mesher(), n = 7, cols = ['#94854a', '#a99755', '#b9a763', '#c6b672'].map((h) => tint(h));
+  const ring = (y, r, k) => Array.from({ length: n }, (_, i) => {
+    const a = ((i + k * 0.5) / n) * Math.PI * 2, q = r * (1 + jitter(i, k, 9) * 0.2);
+    return [Math.sin(a) * q, y + jitter(i, k, 10) * 0.18, Math.cos(a) * q];
+  });
+  const R = [ring(-0.2, 1.05, 0), ring(0.55, 1.3, 1), ring(1.25, 1.12, 2), ring(1.95, 0.72, 3), ring(2.5, 0.3, 4)];
+  for (let k = 0; k < 4; k++) for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, a = R[k], b = R[k + 1], f = cols[(k + (i % 2)) % 4], o = k % 2;
+    // odd rings are turned half a step, so the diagonal alternates
+    m.tri(a[i], a[j], b[i], f); m.tri(a[j], b[j], b[i], cols[Math.min(3, k + 1 - o)]);
+  }
+  for (let i = 0; i < n; i++) m.tri(R[4][i], R[4][(i + 1) % n], [0, 2.8, 0], cols[3]);
+  m.tube([0, 2.6, 0], [0.05, 3.4, 0], 0.045, 0.03, 3, tint(P.weathered[1]));
   return m.geometry();
 }
 

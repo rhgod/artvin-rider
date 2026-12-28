@@ -2,7 +2,7 @@
 export const ORIGIN = [41.2525, 42.3569];                  // (0,0) = Şavşat merkez
 export const BBOX = [41.205, 42.195, 41.312, 42.405];      // güney, batı, kuzey, doğu (veri + uzak dağlar)
 export const ROUTES = [
-  { id: 'savsat', name: 'Şavşat → Artvin yolu (ilk bölüm)', via: [[41.2443, 42.3629], [41.2584, 42.3248], [41.2841, 42.2332]] },
+  { id: 'savsat', name: 'Şavşat → Artvin yolu (ilk bölüm)', via: [[41.2421, 42.3654], [41.2525, 42.3569], [41.2553, 42.3400], [41.2584, 42.3248], [41.2841, 42.2332]] },
 ];
 export const DETAIL = 1100;  // rotaya bu kadar yakın arazi ayrıntılı (m)
 export const RIVERS = { 'Berta Çayı': 6.5, 'Meydancık Çayı': 5 }; // yarı genişlik (m); diğer dereler 1.8

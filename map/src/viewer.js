@@ -11,7 +11,7 @@ scene.add(new THREE.HemisphereLight(PALETTE.sky, PALETTE.surfaces.forest[0], 1.6
 const sun = new THREE.DirectionalLight(PALETTE.sunlight, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -220, right: 220, top: 220, bottom: -220, near: 1, far: 1200 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .6; scene.add(sun, sun.target);
 const orbit = new OrbitControls(cam, renderer.domElement); orbit.maxDistance = 6000;
 const size = () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', size); size();
-const map = await loadArtvinMap(); scene.add(map.group); $('#load').remove();
+const map = await loadArtvinMap().catch(e => { $('#load').textContent = 'Harita yüklenemedi. Sayfayı yenile.'; throw e; }); scene.add(map.group); $('#load').remove();
 let ride = null; const L = map.meta.landmarks;
 const look = (t, d, h) => { ride = null; orbit.enabled = true; orbit.target.set(t[0], t[1], t[2]); cam.position.set(t[0] + d[0], t[1] + h, t[2] + d[1]); orbit.update(); };
 const views = {

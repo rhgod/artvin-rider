@@ -1,6 +1,6 @@
 # Artvin haritası
 
-Gerçek veriden üretilen low-poly harita. İlk bölüm: Şavşat merkez → Şavşat Kalesi → Meydancık kavşağı (D010, 13 km).
+Gerçek veriden üretilen low-poly harita. İlk bölüm: Şavşat üst girişi → Cumhuriyet Caddesi → Şavşat Kalesi → Meydancık kavşağı (14,4 km).
 Birim metre, +Y yukarı, x doğu, z güney. (0,0) = Şavşat merkez, Y gerçek rakım.
 
 ```

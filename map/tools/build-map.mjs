@@ -60,8 +60,11 @@ for (const e of osm) if (/^(river|stream)$/.test(e.tags?.waterway ?? '')) {
 const RC = 60, rhash = new Map();
 for (const r of rivers) for (const q of r.q) { q.w = r.w; const k = Math.floor(q.x / RC) + ',' + Math.floor(q.z / RC); (rhash.get(k) ?? rhash.set(k, []).get(k)).push(q); }
 const riverNear = (x, z) => { let b = null, d = 60; const i = Math.floor(x / RC), j = Math.floor(z / RC); for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) for (const q of rhash.get((i + a) + ',' + (j + c)) ?? []) { const t = hyp(q.x - x, q.z - z) - q.w; if (t < d) d = t, b = q; } return b && { d, y: b.y, w: b.w }; };
+// Kale kayası DEM'de yumuşamış: model kendi kayasını getirir, altındaki arazi alçaltılır
+const KALE = LANDMARKS.castle && (() => { const [x, z] = toXZ(...LANDMARKS.castle); const y = Math.min(...RP.map(q => [hyp(q[0] - x, q[1] - z), dem(...q)]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(q => q[1])) + 20; return { x, z, y }; })();
 function ground(x, z) { // DEM + dere yatağı
-  const h = dem(x, z), r = riverNear(x, z); if (!r) return h;
+  let h = dem(x, z); if (KALE) { const d = hyp(x - KALE.x, z - KALE.z); if (d < 90) h = Math.min(h, KALE.y - 5 + 1.1 * Math.max(0, d - 34)); }
+  const r = riverNear(x, z); if (!r) return h;
   if (r.d < 1.5) return Math.min(h, r.y - (r.w > 3 ? 1.6 : .8));
   return clamp(h, r.y + .8 + Math.min(0, 6 - r.d) * 0, r.y + 1.2 + r.d * 1.5);
 }
@@ -107,6 +110,13 @@ for (const n of nodes) { n.d = dem(n.x, n.z); const rv = riverNear(n.x, n.z); if
 for (let it = 0; it < 4000; it++) for (const n of nodes) { let s = 0; for (const k of n.nb) s += nodes[k].y; const K = 70; n.y = (n.w * n.d + K * s) / (n.w + K * n.nb.length); }
 const MAXG = .145;
 for (let it = 0; it < 6000; it++) for (const c of chains) if (c.kind !== 'tunnel') for (let i = 1; i < c.n.length; i++) { const a = nodes[c.n[i - 1]], b = nodes[c.n[i]], m = MAXG * hyp(a.x - b.x, a.z - b.z), d = b.y - a.y; if (Math.abs(d) > m) { const f = (Math.abs(d) - m) / 2 * Math.sign(d); a.y += f; b.y -= f; } }
+// Rotanın dar açılı kavşakları düzleştirilir (iki kol yan yana gelirken basamak oluşmasın)
+for (const r of ROUTES) for (let i = 1; i < r.nodes.length - 1; i++) {
+  const [A, B, C] = [P[r.nodes[i - 1]], P[r.nodes[i]], P[r.nodes[i + 1]]], u = [B[0] - A[0], B[1] - A[1]], v = [C[0] - B[0], C[1] - B[1]], k = nodeOf[r.nodes[i]];
+  if (k === undefined || (u[0] * v[0] + u[1] * v[1]) / hyp(...u) / hyp(...v) > .3) continue;
+  const J = nodes[k], y = J.y; for (const n of nodes) { const d = hyp(n.x - J.x, n.z - J.z); if (d < 46 && Math.abs(n.y - y) < 9) { const t = clamp((d - 18) / 28, 0, 1); n.y = y + (n.y - y) * t * t * (3 - 2 * t); if (d <= 18) n.flat = true; } }
+}
+for (let it = 0; it < 6000; it++) for (const c of chains) if (c.kind !== 'tunnel') for (let i = 1; i < c.n.length; i++) { const a = nodes[c.n[i - 1]], b = nodes[c.n[i]], m = MAXG * hyp(a.x - b.x, a.z - b.z), d = b.y - a.y; if (Math.abs(d) <= m || a.flat && b.flat) continue; const f = (Math.abs(d) - m) * Math.sign(d); if (a.flat) b.y -= f; else if (b.flat) a.y += f; else { a.y += f / 2; b.y -= f / 2; } }
 // Yan yollar kavşakta ana rotanın kotuna oturur
 for (const c of chains) { c.route = onRoute.has([c.ids[0], c.ids[1]].sort().join()); if (c.route) c.n.forEach(k => nodes[k].fix = true); }
 {
@@ -147,6 +157,10 @@ function height(x, z, near = roadsNear(x, z)) {
   const pr = q => q.raw - (q.s.c.route && q.raw <= SH ? 1000 : 0);
   near.sort((a, b) => pr(b) - pr(a));
   for (const r of near) { const d = Math.max(0, r.d - SH); h = clamp(h, r.y - 1.05 * d, r.y + 1.7 * d); }
+  for (const [a, b, w] of bsegs) { // yol ucu tabliyenin üstüne taşmasın
+    if (Math.abs(a.x - x) > 160 || Math.abs(a.z - z) > 160) continue; const dx = b.x - a.x, dz = b.z - a.z, t = ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1);
+    if (t > .02 && t < .98 && Math.abs((x - a.x) * dz - (z - a.z) * dx) / hyp(dx, dz) < w + 1.4) h = Math.min(h, a.y + (b.y - a.y) * t - .25);
+  }
   return h;
 }
 
@@ -172,7 +186,7 @@ for (const set of [roadPoly, shPoly]) for (const p of set) {
   ids.forEach((a, i) => { const b = ids[(i + 1) % ids.length]; if (a !== b) cons.push([a, b]); });
 }
 const edgePts = pts.length;
-for (const c of chains) if (c.kind === 'road') c.n.forEach((k, i) => { if (i % 2 === 0) add(nodes[k].x, nodes[k].z); });
+for (const c of chains) if (c.kind === 'road') c.n.forEach((k, i) => { if (c.route || i % 2 === 0) add(nodes[k].x, nodes[k].z); if (c.route && i && i < c.n.length - 1) { const a = nodes[c.n[i - 1]], b = nodes[c.n[i + 1]], l = hyp(b.x - a.x, b.z - a.z) || 1; for (const o of [-.6, .6]) add(nodes[k].x - (b.z - a.z) / l * c.half * o, nodes[k].z + (b.x - a.x) / l * c.half * o); } });
 const W = X1 - X0, H = Z1 - Z0;
 const bandOf = (d, D) => D > 3200 ? 170 : D > DETAIL ? 80 : d < 14 ? 7 : d < 45 ? 11 : d < FAR ? 18 : 34;
 for (const s of [7, 11, 18, 34, 80, 170]) for (let x = X0 + s / 2; x < X1; x += s) for (let z = Z0 + s / 2; z < Z1; z += s) {
@@ -263,7 +277,9 @@ const bset = buildings.map(b => withBB(b.p.map(a => ({ X: a[0], Y: a[1] }))));
 for (let x = X0 + 5; x < X1; x += 11.5) for (let z = Z0 + 5; z < Z1; z += 11.5) {
   const px = x + (rnd() - .5) * 10, pz = z + (rnd() - .5) * 10, r = rnd(); if (!inside(px, pz, 6) || DR(px, pz) > DETAIL) continue;
   const nr = roadsNear(px, pz); let d = 1e9; for (const q of nr) d = Math.min(d, q.raw);
-  if (d < 3.2) continue; const rv = riverNear(px, pz); if (rv && rv.d < 2) continue;
+  if (d < 3.2 || KALE && hyp(px - KALE.x, pz - KALE.z) < 52) continue;
+  if (bsegs.some(([a, b, w]) => { const dx = b.x - a.x, dz = b.z - a.z, t = clamp(((px - a.x) * dx + (pz - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1); return hyp(px - a.x - dx * t, pz - a.z - dz * t) < w + 6; })) continue;
+  const rv = riverNear(px, pz); if (rv && rv.d < 2) continue;
   const k = cover(px, pz); let pr = k === 10 ? .72 : k === 20 ? .25 : k === 30 ? .05 : k === 40 ? .03 : k === 50 ? .07 : .02;
   if (rv && rv.d < 14 && rv.w > 3) pr = Math.max(pr, .4); if (d > 300) pr *= .5;
   if (r > pr) continue; const y = height(px, pz, nr);
@@ -306,7 +322,7 @@ const routes = ROUTES.map(r => {
 const at = (lat, lon) => { const [x, z] = toXZ(lat, lon); return [r1(x), r1(height(x, z)), r1(z)]; };
 fs.writeFileSync(new URL('../public/data/map.json', import.meta.url), JSON.stringify({
   attribution: '© OpenStreetMap contributors (ODbL) · Copernicus DEM GLO-30 © DLR/Airbus, ESA · ESA WorldCover 2021 (CC BY 4.0)', surfaces: SURF, bounds: [X0, Z0, X1, Z1].map(r1), chunks: head, trees: { off: treeOff, n: trees.length / 5 }, rivers: rivers.map(r => ({ name: r.name, half: r.w, pts: r.q.map(q => [r1(q.x), r1(q.y), r1(q.z)]) })), roads, routes, buildings,
-  landmarks: Object.fromEntries(Object.entries(LANDMARKS).filter(([, q]) => inside(...toXZ(...q), 20)).map(([k, q]) => [k, at(...q)])),
+  landmarks: Object.fromEntries(Object.entries(LANDMARKS).filter(([, q]) => inside(...toXZ(...q), 20)).map(([k, q]) => [k, at(...q)]).map(([k, q]) => [k, k === 'castle' ? [q[0], r1(KALE.y), q[2]] : q])),
   places: osm.filter(e => e.type === 'node' && e.tags?.place && e.tags.name).map(e => ({ name: e.tags.name, kind: e.tags.place, at: at(e.lat, e.lon) })),
 }));
 console.log('terrain.bin MB', (off / 1e6).toFixed(2), 'map.json MB', (fs.statSync(new URL('../public/data/map.json', import.meta.url)).size / 1e6).toFixed(2), 'parça', head.length);

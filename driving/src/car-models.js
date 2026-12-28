@@ -43,7 +43,7 @@ class Mesher {
     const lo = [0, 1].map((k) => Math.floor(Math.min(...poly.map((v) => v[k])) / step)), hi = [0, 1].map((k) => Math.ceil(Math.max(...poly.map((v) => v[k])) / step));
     for (let i = lo[0]; i < hi[0]; i++) for (let j = lo[1]; j < hi[1]; j++) {
       const q = cut(cut(cut(cut(poly, 0, i * step, 1), 0, (i + 1) * step, -1), 1, j * step, 1), 1, (j + 1) * step, -1); if (q.length < 3) continue;
-      const d = q.map(([a, y]) => on.depth(dir, a, y)); if (d.includes(null)) continue;
+      const d = q.map(([a, y]) => on.depth(dir, a, y)); if (d.includes(null)) continue; if (dir === 'side') { const out = Math.max(...d); d.forEach((v, n) => { if (v < out * 0.7) d[n] = out; }); } // tekerlek yuvasının içine düşen köşe dış yüzeyde kalır
       this.both((s) => this.face(color, q.map(([a, y], n) => (dir === 'side' ? [s * (d[n] + off), y, a] : [s * a, y, d[n] + (dir === 'front' ? off : -off)]))));
     }
   }
@@ -164,7 +164,7 @@ const BUILD = {
     const st = [
       [-L, 0.3, 0.6, 0.62, 0.72], [-L + 0.05, 0.27, 0.82, 0.84, 0.82], [-L + 0.12, 0.26, 1.03, 1.06, 0.85], [-1.85, 0.25, 1.07, 1.1, 0.875], [-1.4, 0.23, 1.08, 1.1, W], [-0.5, 0.21, 1.03, 1.06, W], [0.5, 0.21, 0.99, 1.03, W],
       [0.95, 0.22, 0.98, 1.05, W], [1.5, 0.23, 0.96, 1.02, 0.88], [1.8, 0.24, 0.92, 0.98, 0.86], [L - 0.17, 0.25, 0.87, 0.94, 0.82], [L - 0.07, 0.26, 0.79, 0.88, 0.74], [L - 0.02, 0.28, 0.72, 0.82, 0.62], [L, 0.32, 0.66, 0.74, 0.48]];
-    hull(m, c, P, PLASTIC, st, 0.4, [0.06, 0.13]);
+    hull(m, c, P, PLASTIC, st, 0.426, [0.06, 0.13]);
     greenhouse(m, BLACK, st, { base: [0.92, -1.93, W * 0.935], roof: [0.24, -1.62, 0.62], edge: [[-1.62, 1.4], [-0.6, 1.465], [0.24, 1.42]] });
     const front = (col, p, o) => m.project(col, 'front', p, o), rear = (col, p, o) => m.project(col, 'rear', p, o), side = (col, p, o) => m.project(col, 'side', p, o);
     // Camlar; siyah tavan ve arka direkte gövde renginde sivri uç
@@ -172,7 +172,7 @@ const BUILD = {
     side(WIN, [[0.62, 1.035], [-0.12, 1.06], [-0.14, 1.395], [0.18, 1.375]]); side(WIN, [[-0.24, 1.065], [-0.95, 1.09], [-0.95, 1.38], [-0.24, 1.4]]); side(WIN, [[-1.02, 1.1], [-1.34, 1.13], [-1.14, 1.35], [-1.02, 1.365]]);
     side(P, [[-1.2, 1.06], [-1.95, 1.06], [-1.86, 1.12], [-1.62, 1.2]]);
     // Çamurluk, eşik, kapı çizgileri
-    for (const z0 of [c.wheelbase / 2, -c.wheelbase / 2]) for (let k = -1; k < 13; k++) { const q = (n, r) => [z0 + Math.cos((Math.PI * n) / 12) * r, c.wheelRadius + Math.sin((Math.PI * n) / 12) * r]; side(PLASTIC, [q(k, 0.405), q(k + 1, 0.405), q(k + 1, 0.475), q(k, 0.475)], 0.012); }
+    arches(m, c, PLASTIC, 0.418, 0.012);
     side(SILVER, [[0.66, 0.4], [0.66, 0.425], [-0.74, 0.425], [-0.74, 0.4]]);
     for (const [a, b] of [[0.8, 0.86], [-0.17, -0.17]]) side(LINE, [[a, 0.44], [a - 0.012, 0.44], [b - 0.012, 1.0], [b, 1.0]]);
     for (const z of [-0.02, -0.98]) side(LINE, [[z, 0.915], [z - 0.17, 0.92], [z - 0.17, 0.95], [z, 0.945]], 0.02);
@@ -180,11 +180,12 @@ const BUILD = {
     front(BLACK, [[0, 0.52], [0.36, 0.52], [0.45, 0.7], [0.49, 0.835], [0, 0.845]]);
     for (let r = 0; r < 5; r++) for (let k = 0; k < 7; k++) { const x = k * 0.062 + (r % 2 ? 0.031 : 0), y = 0.55 + r * 0.05; if (x < 0.33 + r * 0.022 && !(x < 0.06 && r > 1)) front('#9aa0a3', [[x - 0.008, y], [x + 0.008, y], [x + 0.008, y + 0.035], [x - 0.008, y + 0.035]], 0.014); }
     m.box(CHROME, 0.09, 0.115, 0.02, 0, 0.7, m.depth('front', 0, 0.7) + 0.015);
-    front(BLACK, [[0.5, 0.71], [0.56, 0.685], [0.72, 0.7], [0.83, 0.74], [0.85, 0.875], [0.64, 0.85], [0.49, 0.825]]);
+    front(BLACK, [[0.5, 0.71], [0.56, 0.685], [0.72, 0.7], [0.805, 0.735], [0.81, 0.872], [0.64, 0.85], [0.49, 0.825]]);
     front(LAMP, [[0.525, 0.73], [0.59, 0.72], [0.6, 0.785], [0.53, 0.795]], 0.014);
     for (const x of [0.635, 0.695, 0.755]) front('#ffffff', [[x + 0.012, 0.725], [x + 0.034, 0.73], [x + 0.022, 0.845], [x - 0.006, 0.84]], 0.014);
     front(BLACK, [[0.63, 0.33], [0.69, 0.33], [0.82, 0.67], [0.745, 0.67]]); front('#ffffff', [[0.65, 0.35], [0.672, 0.35], [0.795, 0.655], [0.768, 0.655]], 0.014);
-    front(PLASTIC, [[0.72, 0.27], [0.88, 0.27], [0.88, 0.5], [0.8, 0.5], [0.72, 0.38]]);
+    front(PLASTIC, [[0.72, 0.27], [0.835, 0.27], [0.835, 0.5], [0.8, 0.5], [0.72, 0.38]]); side(PLASTIC, [[1.71, 0.24], [2.0, 0.26], [2.02, 0.49], [1.71, 0.45]]);
+    side(BLACK, [[1.98, 0.74], [1.98, 0.86], [1.7, 0.875], [1.62, 0.86], [1.84, 0.755]]);
     front(BLACK, [[0, 0.285], [0.42, 0.285], [0.49, 0.44], [0, 0.44]]); front(SILVER, [[0, 0.265], [0.5, 0.265], [0.5, 0.285], [0, 0.285]], 0.014);
     // Arka: boydan boya siyah bant, üç pençeli stoplar, siyah tampon
     rear(BLACK, [[0, 0.93], [0.83, 0.93], [0.83, 1.045], [0, 1.045]]); side(BLACK, [[-L, 0.93], [-1.84, 0.945], [-1.74, 1.05], [-L, 1.045]]);

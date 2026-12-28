@@ -80,3 +80,8 @@ button:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
 #audio .mute { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; } #audio .mute input { width: 20px; height: 20px; }
 #audio .tones { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; } #audio p { margin: 8px 0 0; font-size: 13px; }
 #audio-open { width: 100%; min-height: 40px; margin-bottom: 8px; font-size: 15px; background: none; border: 2px solid #14261c40; border-radius: 4px; } #audio-open:hover { border-color: var(--green); }
+
+/* Araç ekranı (radio/src/screen.js): düğmelerin altında durur, göstergeyi kapatmaz */
+section.car-screen { top: 62px; bottom: auto; border-radius: 6px; }
+@media (max-width: 560px) { section.car-screen { top: 128px; } }
+@media (max-height: 460px) { section.car-screen { top: 8px; } section.car-screen .list { max-height: 130px; } section.car-screen iframe { height: 200px; } }

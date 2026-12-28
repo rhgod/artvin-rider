@@ -8,6 +8,7 @@ import { createChaseCamera } from './camera.js';
 import { createCockpit } from './cockpit.js';
 import { createInput } from './input.js';
 import { createSound } from './sound.js';
+import { createScreen } from '../../radio/src/screen.js';
 import { createAudioSettings } from './audio-settings.js';
 import { createGarage, createPicker } from './garage.js';
 import { createTuning } from './tuning.js';
@@ -38,6 +39,7 @@ async function boot() {
   });
   const track = map.track, sim = new Simulation(RAPIER, track, garage.setup());
   const view = createScene($('game'), sim, track, map.world), chase = createChaseCamera(view.camera, track), audio = createAudioSettings($('audio')), sound = createSound(audio), cockpit = createCockpit();
+  const screen = createScreen({ audio: () => sound.radio }); audio.show('radio');
   const tuning = createTuning(garage), refreshPicker = createPicker(garage, { cars: $('cars'), styles: $('styles'), info: $('pick-info') });
   sound.setCar(garage.car); cockpit.setCar(garage.car);
   let playing = false, noticeUntil = 0, ui = null, fly = null, flying = false, resting = false; // resting: oyun içinde araç menüsü açık
@@ -48,10 +50,11 @@ async function boot() {
     if (act === 'garage' && started) setResting(!resting);
     const pick = act.startsWith('style') && Object.keys(STYLES)[act.slice(5) - 1];
     if (pick) { garage.setStyle(pick); if (playing) notice(STYLES[pick].name, 1); }
-    if (act === 'audio') audio.toggle();
-    if (act === 'mute') { audio.set('mute', !audio.value.mute); if (playing) notice(audio.value.mute ? 'Ses kapalı' : 'Ses açık', 1); }
+    if (act === 'audio') { screen.close(); audio.toggle(); }
+    if (act === 'screen' && playing) { audio.toggle(false); screen.toggle(); }
+    if (act === 'mute') { audio.set('mute', !audio.value.mute); if (audio.value.mute) screen.stop(); if (playing) notice(audio.value.mute ? 'Ses kapalı' : 'Ses açık', 1); }
     if (!playing || resting) return;
-    if (act === 'map') ui?.toggle();
+    if (act === 'map') { screen.close(); ui?.toggle(); } // YouTube penceresinin üstüne bir şey çizilmemeli
     if (act === 'fly' && fly) setFly(!flying);
     if (act === 'reset' && sim.state !== 'finished') sim.respawn(true);
     if (act === 'camera') notice(chase.next(), 1);

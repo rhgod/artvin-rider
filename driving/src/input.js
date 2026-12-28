@@ -8,7 +8,7 @@ const ACTIONS = { KeyR: 'reset', KeyC: 'camera', KeyT: 'tune', KeyN: 'mute', Key
 export function createInput(onAction) {
   const held = new Set();
   let padButtons = [];
-  const typing = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
+  const typing = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && !/^(range|checkbox)$/.test(e.target.type);
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || typing(e)) return;
     if (KEYS[e.code]) { held.add(KEYS[e.code]); e.preventDefault(); }

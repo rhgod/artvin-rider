@@ -1,10 +1,10 @@
 // Motor sesini ekransız üretip ölçer. Kulakla dinlemenin yerini tutmaz.
 import { writeFileSync } from 'node:fs';
-import { EngineCore, VOICES } from '../src/engine-core.js';
+import { EngineCore, TONES, VOICES } from '../src/engine-core.js';
 
 const FS = 48000;
-export function render(voice, seconds, at) {
-  const core = new EngineCore(VOICES[voice], FS), out = new Float32Array(Math.floor(seconds * FS)), b = new Float32Array(128);
+export function render(voice, seconds, at, tone = 'kabin') {
+  const core = new EngineCore(VOICES[voice], FS, TONES[tone]), out = new Float32Array(Math.floor(seconds * FS)), b = new Float32Array(128);
   for (let i = 0; i + 128 <= out.length; i += 128) { const [rpm, load, cut = 0] = at(i / FS); core.render(b, rpm, load, cut); out.set(b, i); }
   return out;
 }

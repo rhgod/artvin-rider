@@ -1,10 +1,10 @@
 // Ses ayarları: değerler tarayıcıda saklanır. Radyo eklenince createAudioSettings().show('radio') ile kendi çubuğu görünür.
 const KEY = 'artvin-rider-audio-v1';
 const LEVELS = { master: ['Ana ses', 0.8], engine: ['Motor', 0.7], road: ['Yol ve rüzgâr', 0.7], effects: ['Lastik ve çarpma', 0.7], radio: ['Radyo', 0.6] };
-export const TONE_NAMES = { kabin: ['Kabin', 'Yumuşak ve tok, uzun yolda yormaz.'], egzoz: ['Egzoz', 'Dışarıdan duyulan, keskin ve gür.'] };
+export const TONE_NAMES = { kayit: ['Gerçek kayıt', 'Gerçek arabalardan alınmış motor sesleri.'], kabin: ['Kabin', 'Yumuşak ve tok, uzun yolda yormaz.'], egzoz: ['Egzoz', 'Dışarıdan duyulan, keskin ve gür.'] };
 
 export function createAudioSettings(root) {
-  const value = { mute: false, tone: 'kabin' }; for (const k in LEVELS) value[k] = LEVELS[k][1];
+  const value = { mute: false, tone: 'kayit' }; for (const k in LEVELS) value[k] = LEVELS[k][1];
   try {
     const old = JSON.parse(localStorage.getItem(KEY)) ?? {};
     for (const k in LEVELS) if (old[k] >= 0 && old[k] <= 1) value[k] = old[k];

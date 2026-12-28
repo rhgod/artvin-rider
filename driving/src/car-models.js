@@ -1,5 +1,6 @@
 // Üç aracın low poly modelleri. Gövde, arkadan öne kesitlerden örülür; yükseklikler zeminden ölçülür.
 // Kesit: [z, alt, omuz, üst, yarı genişlik]. Bütün parçalar renk başına tek ağda birleşir.
+// 2008'in oranları danyildizhs'in "2019 Peugeot 2008" modeline (Sketchfab, CC BY) bakılarak ölçüldü; modelin kendisi kullanılmadı.
 import * as THREE from 'three';
 import { CARS } from './cars.js';
 import { RIDE } from './vehicle.js';
@@ -25,6 +26,27 @@ class Mesher {
     const o = [[-w, 0], [0, w], [w, 0], [0, -w]];
     for (let i = 0; i < 4; i++) { const p = o[i], q = o[(i + 1) % 4]; this.quad(color, [a[0] + p[0], a[1] + p[1], a[2]], [a[0] + q[0], a[1] + q[1], a[2]], [b[0] + q[0], b[1] + q[1], b[2]], [b[0] + p[0], b[1] + p[1], b[2]]); }
   }
+  /** Gövdeye önden, arkadan veya yandan bakınca (a, y) noktasındaki yüzeyin derinliği; ıskalarsa null */
+  depth(dir, a, y) {
+    const [u, w, sg] = { front: [0, 2, 1], rear: [0, 2, -1], side: [2, 0, 1] }[dir], p = this.p, end = this.solid ?? p.length; let best = null;
+    for (let i = 0; i < end; i += 9) {
+      const y0 = p[i + 1], y1 = p[i + 4], y2 = p[i + 7]; if ((y0 < y && y1 < y && y2 < y) || (y0 > y && y1 > y && y2 > y)) continue;
+      const a0 = p[i + u], a1 = p[i + 3 + u], a2 = p[i + 6 + u], d = (a1 - a0) * (y2 - y0) - (a2 - a0) * (y1 - y0); if (Math.abs(d) < 1e-9) continue;
+      const s = ((a - a0) * (y2 - y0) - (a2 - a0) * (y - y0)) / d, t = ((a1 - a0) * (y - y0) - (a - a0) * (y1 - y0)) / d; if (s < -1e-6 || t < -1e-6 || s + t > 1 + 1e-6) continue;
+      const q = p[i + w] * (1 - s - t) + p[i + 3 + w] * s + p[i + 6 + w] * t; if (best === null || q * sg > best * sg) best = q;
+    }
+    return best;
+  }
+  /** Dışbükey bir şekli (far, cam, ızgara) gövdenin yüzeyine giydirir ve aynalar. poly: önden/arkadan [x, y], yandan [z, y] */
+  project(color, dir, poly, off = 0.009, on = this) {
+    on.solid ??= on.p.length; const step = 0.06, cut = (q, k, v, s) => { const o = []; q.forEach((A, i) => { const B = q[(i + 1) % q.length], f = (A[k] - v) * s, g = (B[k] - v) * s; if (f >= 0) o.push(A); if (f * g < 0) o.push([0, 1].map((n) => A[n] + ((B[n] - A[n]) * f) / (f - g))); }); return o; };
+    const lo = [0, 1].map((k) => Math.floor(Math.min(...poly.map((v) => v[k])) / step)), hi = [0, 1].map((k) => Math.ceil(Math.max(...poly.map((v) => v[k])) / step));
+    for (let i = lo[0]; i < hi[0]; i++) for (let j = lo[1]; j < hi[1]; j++) {
+      const q = cut(cut(cut(cut(poly, 0, i * step, 1), 0, (i + 1) * step, -1), 1, j * step, 1), 1, (j + 1) * step, -1); if (q.length < 3) continue;
+      const d = q.map(([a, y]) => on.depth(dir, a, y)); if (d.includes(null)) continue;
+      this.both((s) => this.face(color, q.map(([a, y], n) => (dir === 'side' ? [s * (d[n] + off), y, a] : [s * a, y, d[n] + (dir === 'front' ? off : -off)]))));
+    }
+  }
   mesh() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.computeVertexNormals();
@@ -33,7 +55,7 @@ class Mesher {
 }
 
 /** Alt gövde: kesitleri birbirine örer; tekerlek yuvaları alttan oyulur. */
-function hull(m, c, paint, lower, st, r) {
+function hull(m, c, paint, lower, st, r, sill = [0.11, 0.24]) {
   const Y = c.wheelRadius, cuts = [], centers = [c.wheelbase / 2, -c.wheelbase / 2];
   for (const z0 of centers) { for (let k = 0; k <= 8; k++) cuts.push(z0 + r * Math.cos((Math.PI * k) / 8)); cuts.push(z0 + r + 0.001, z0 - r - 0.001); }
   const zs = [...st.map((q) => q[0]), ...cuts].sort((a, b) => a - b);
@@ -42,7 +64,7 @@ function hull(m, c, paint, lower, st, r) {
     const A = st[i - 1], B = st[i], f = (z - A[0]) / (B[0] - A[0]), [y0, ys, yt, w] = [1, 2, 3, 4].map((k) => A[k] + (B[k] - A[k]) * f);
     let arch = 0; for (const z0 of centers) { const d = Math.abs(z - z0); if (d <= r + 1e-6) arch = Y + Math.sqrt(Math.max(0, r * r - d * d)); }
     const up = (y) => Math.max(y, arch);
-    return [[arch ? w : w * 0.9, up(y0), z], [w, up(y0 + 0.11), z], [w, up(y0 + 0.24), z], [w, up(ys - 0.12), z], [w * 0.955, ys, z], [w * 0.72, yt, z], [0, yt + 0.012, z]];
+    return [[arch ? w : w * 0.9, up(y0), z], [w, up(y0 + sill[0]), z], [w, up(y0 + sill[1]), z], [w, up(ys - 0.12), z], [w * 0.955, ys, z], [w * 0.72, yt, z], [0, yt + 0.012, z]];
   };
   m.both((s) => {
     const rows = zs.map((z) => ring(z).map(([x, y, q]) => [x * s, y, q]));
@@ -93,6 +115,15 @@ function cabin(m, paint, { side, wb, wt, belt, pillars, roofColor = paint, rearP
   return roofY;
 }
 
+/** Kapalı kabin: omuz çizgisinden tavana örülür, camlar sonra üstüne giydirilir. base/roof: [ön z, arka z, yarı genişlik]; edge: tavan kenarı [z, y] */
+function greenhouse(m, color, st, { base, roof, edge }) {
+  const curve = (l, k) => (z) => { let i = 1; while (i < l.length - 1 && l[i][0] < z) i++; const A = l[i - 1], B = l[i], f = Math.min(1, Math.max(0, (z - A[0]) / (B[0] - A[0]))); return A[k] + (B[k] - A[k]) * f; };
+  const belt = curve(st, 2), top = curve(edge, 1), F = [0, 0.15, 0.32, 0.5, 0.68, 0.85, 1];
+  const line = ([zf, zr, w], y) => [[0, zf + 0.06], [w * 0.6, zf + 0.03], ...F.map((f) => [w * (f === 0 || f === 1 ? 0.96 : 1), zf - 0.05 + (zr + 0.02 - zf + 0.05) * f]), [w * 0.6, zr - 0.04], [0, zr - 0.06]].map(([x, z]) => [x, y(z), z]);
+  const lines = [line(base, (z) => belt(z) - 0.015), line(roof, top), line([roof[0] - 0.12, roof[1] + 0.05, roof[2] * 0.84], (z) => top(z) + 0.035)];
+  m.both((s) => { const v = lines.map((l) => l.map(([x, y, z]) => [x * s, y, z])); for (let i = 0; i < v[0].length - 1; i++) { for (let k = 0; k < 2; k++) m.quad(color, v[k][i], v[k][i + 1], v[k + 1][i + 1], v[k + 1][i]); const [a, b] = [v[2][i], v[2][i + 1]]; m.quad(color, a, b, [0, b[1] + 0.012, b[2]], [0, a[1] + 0.012, a[2]]); } });
+}
+
 function arches(m, c, color, r, stick) {
   const N = 10;
   m.both((s) => { for (const z0 of [c.wheelbase / 2, -c.wheelbase / 2]) {
@@ -128,28 +159,42 @@ const BUILD = {
     m.both((s) => { lamp(tail, '#fff', s, st, 0.42, [0.73, 0.85], [0.7, 0.86], [0.76, 0.87], 1.6, 0.014); m.quad(P, [s * 0.42, 0.785, -L - 0.018], [s * 0.6, 0.785, -L - 0.018], [s * 0.6, 0.8, -L - 0.018], [s * 0.42, 0.8, -L - 0.018]); m.box(STEEL, 0.1, 0.04, 0.05, s * 0.55, 0.29, -L); });
     m.both((s) => { m.box(P, 0.17, 0.11, 0.1, s * (W + 0.06), 1.0, 0.72); m.box(BLACK, 0.12, 0.03, 0.06, s * (W - 0.02), 0.95, 0.74); });
   },
-  p2008(m, tail, c, P) {
-    const W = c.width / 2, L = c.length / 2;
+  p2008(m, tail, c, P) { // ikinci kasa (2020)
+    const W = c.width / 2, L = c.length / 2, SILVER = '#b9bec0', WIN = '#2a3b45', LINE = '#8b9194';
     const st = [
-      [-L, 0.36, 0.99, 1.02, W * 0.86], [-L + 0.12, 0.27, 1.0, 1.04, W * 0.95], [-1.4, 0.22, 1.02, 1.05, W], [-0.5, 0.2, 1.0, 1.03, W], [0.5, 0.2, 0.98, 1.02, W],
-      [0.85, 0.21, 0.97, 1.03, W], [1.45, 0.23, 0.95, 1.0, W * 0.985], [L - 0.26, 0.25, 0.9, 0.95, W * 0.95], [L, 0.32, 0.82, 0.87, W * 0.8]];
-    hull(m, c, P, PLASTIC, st, 0.37);
-    const roof = cabin(m, P, { side: [[0.92, 1.02], [0.18, 1.46], [-1.62, 1.44], [-1.92, 1.03]], wb: W * 0.93, wt: W * 0.72, belt: 1.0, pillars: [[-0.2, -0.22, 0.05], [-1.12, -1.1, 0.045]], rearPillar: [-1.55, -1.4] });
-    // Arkada yükselen tavan ve gümüş raylar
-    m.box(P, W * 1.22, 0.045, 0.95, 0, roof + 0.02, -1.08); m.box(P, 1.1, 0.03, 0.2, 0, 1.475, -1.7);
-    m.both((s) => { m.bar('#b9bec0', [s * W * 0.66, roof + 0.02, 0.05], [s * W * 0.66, roof + 0.075, -0.55], 0.022); m.bar('#b9bec0', [s * W * 0.66, roof + 0.075, -0.55], [s * W * 0.66, roof + 0.07, -1.55], 0.022); });
-    arches(m, c, PLASTIC, 0.37, 0.008);
-    m.both((s) => m.box(PLASTIC, 0.02, 0.13, 1.72, s * (W + 0.004), 0.42, 0));
-    // Ön: çerçeveli ızgara ve geriye uzanan farlar
-    m.face(CHROME, [[-0.46, 0.68, L + 0.012], [0.46, 0.68, L + 0.012], [0.38, 0.45, L + 0.014], [-0.38, 0.45, L + 0.014]]); m.face(BLACK, [[-0.42, 0.66, L + 0.018], [0.42, 0.66, L + 0.018], [0.35, 0.47, L + 0.02], [-0.35, 0.47, L + 0.02]]);
-    for (const y of [0.52, 0.565, 0.61]) m.box('#6d7276', 0.72, 0.01, 0.012, 0, y, L + 0.022);
-    m.box(CHROME, 0.1, 0.12, 0.02, 0, 0.585, L + 0.03);
-    m.both((s) => { lamp(m, BLACK, s, [st.at(-1), st.at(-2)], 0.46, [0.66, 0.73], [0.65, 0.79], [0.75, 0.86], 1.15, 0.012); lamp(m, LAMP, s, [st.at(-1), st.at(-2)], 0.52, [0.675, 0.725], [0.67, 0.775], [0.755, 0.84], 0.85, 0.02); m.box(PLASTIC, 0.26, 0.13, 0.04, s * 0.6, 0.42, L - 0.03); m.box(LAMP, 0.1, 0.05, 0.03, s * 0.6, 0.42, L - 0.005); });
-    m.box('#b9bec0', 0.7, 0.05, 0.05, 0, 0.32, L);
-    // Arka: üç pençeli lamba
-    m.box(PLASTIC, 1.3, 0.22, 0.03, 0, 0.46, -L - 0.004); m.box('#b9bec0', 0.6, 0.05, 0.03, 0, 0.37, -L - 0.016); m.box(CHROME, 0.1, 0.11, 0.02, 0, 0.86, -L - 0.012);
-    m.both((s) => { lamp(m, BLACK, s, st, 0.42, [0.72, 0.9], [0.7, 0.92], [0.78, 0.94], 1.5, 0.012); for (const k of [0, 1, 2]) { const a = s * (0.47 + k * 0.095); tail.quad('#fff', [a, 0.735, -L - 0.022], [a + s * 0.045, 0.735, -L - 0.022], [a + s * 0.085, 0.89, -L - 0.022], [a + s * 0.03, 0.89, -L - 0.022]); } lamp(tail, '#fff', s, st, 0.72, [0.73, 0.89], [0.73, 0.9], [0.8, 0.915], 1.2, 0.02); });
-    m.both((s) => { m.box(P, 0.17, 0.13, 0.11, s * (W + 0.06), 1.08, 0.66); m.box(BLACK, 0.12, 0.03, 0.06, s * (W - 0.02), 1.02, 0.68); });
+      [-L, 0.3, 0.6, 0.62, 0.72], [-L + 0.05, 0.27, 0.82, 0.84, 0.82], [-L + 0.12, 0.26, 1.03, 1.06, 0.85], [-1.85, 0.25, 1.07, 1.1, 0.875], [-1.4, 0.23, 1.08, 1.1, W], [-0.5, 0.21, 1.03, 1.06, W], [0.5, 0.21, 0.99, 1.03, W],
+      [0.95, 0.22, 0.98, 1.05, W], [1.5, 0.23, 0.96, 1.02, 0.88], [1.8, 0.24, 0.92, 0.98, 0.86], [L - 0.17, 0.25, 0.87, 0.94, 0.82], [L - 0.07, 0.26, 0.79, 0.88, 0.74], [L - 0.02, 0.28, 0.72, 0.82, 0.62], [L, 0.32, 0.66, 0.74, 0.48]];
+    hull(m, c, P, PLASTIC, st, 0.4, [0.06, 0.13]);
+    greenhouse(m, BLACK, st, { base: [0.92, -1.93, W * 0.935], roof: [0.24, -1.62, 0.62], edge: [[-1.62, 1.4], [-0.6, 1.465], [0.24, 1.42]] });
+    const front = (col, p, o) => m.project(col, 'front', p, o), rear = (col, p, o) => m.project(col, 'rear', p, o), side = (col, p, o) => m.project(col, 'side', p, o);
+    // Camlar; siyah tavan ve arka direkte gövde renginde sivri uç
+    front(WIN, [[0, 1.05], [0.72, 1.05], [0.565, 1.375], [0, 1.4]]); rear(WIN, [[0, 1.12], [0.64, 1.12], [0.54, 1.34], [0, 1.36]]);
+    side(WIN, [[0.62, 1.035], [-0.12, 1.06], [-0.14, 1.395], [0.18, 1.375]]); side(WIN, [[-0.24, 1.065], [-0.95, 1.09], [-0.95, 1.38], [-0.24, 1.4]]); side(WIN, [[-1.02, 1.1], [-1.34, 1.13], [-1.14, 1.35], [-1.02, 1.365]]);
+    side(P, [[-1.2, 1.06], [-1.95, 1.06], [-1.86, 1.12], [-1.62, 1.2]]);
+    // Çamurluk, eşik, kapı çizgileri
+    for (const z0 of [c.wheelbase / 2, -c.wheelbase / 2]) for (let k = -1; k < 13; k++) { const q = (n, r) => [z0 + Math.cos((Math.PI * n) / 12) * r, c.wheelRadius + Math.sin((Math.PI * n) / 12) * r]; side(PLASTIC, [q(k, 0.405), q(k + 1, 0.405), q(k + 1, 0.475), q(k, 0.475)], 0.012); }
+    side(SILVER, [[0.66, 0.4], [0.66, 0.425], [-0.74, 0.425], [-0.74, 0.4]]);
+    for (const [a, b] of [[0.8, 0.86], [-0.17, -0.17]]) side(LINE, [[a, 0.44], [a - 0.012, 0.44], [b - 0.012, 1.0], [b, 1.0]]);
+    for (const z of [-0.02, -0.98]) side(LINE, [[z, 0.915], [z - 0.17, 0.92], [z - 0.17, 0.95], [z, 0.945]], 0.02);
+    // Ön: büyük dik ızgara, pençe farlar, aşağı inen gündüz ışığı
+    front(BLACK, [[0, 0.52], [0.36, 0.52], [0.45, 0.7], [0.49, 0.835], [0, 0.845]]);
+    for (let r = 0; r < 5; r++) for (let k = 0; k < 7; k++) { const x = k * 0.062 + (r % 2 ? 0.031 : 0), y = 0.55 + r * 0.05; if (x < 0.33 + r * 0.022 && !(x < 0.06 && r > 1)) front('#9aa0a3', [[x - 0.008, y], [x + 0.008, y], [x + 0.008, y + 0.035], [x - 0.008, y + 0.035]], 0.014); }
+    m.box(CHROME, 0.09, 0.115, 0.02, 0, 0.7, m.depth('front', 0, 0.7) + 0.015);
+    front(BLACK, [[0.5, 0.71], [0.56, 0.685], [0.72, 0.7], [0.83, 0.74], [0.85, 0.875], [0.64, 0.85], [0.49, 0.825]]);
+    front(LAMP, [[0.525, 0.73], [0.59, 0.72], [0.6, 0.785], [0.53, 0.795]], 0.014);
+    for (const x of [0.635, 0.695, 0.755]) front('#ffffff', [[x + 0.012, 0.725], [x + 0.034, 0.73], [x + 0.022, 0.845], [x - 0.006, 0.84]], 0.014);
+    front(BLACK, [[0.63, 0.33], [0.69, 0.33], [0.82, 0.67], [0.745, 0.67]]); front('#ffffff', [[0.65, 0.35], [0.672, 0.35], [0.795, 0.655], [0.768, 0.655]], 0.014);
+    front(PLASTIC, [[0.72, 0.27], [0.88, 0.27], [0.88, 0.5], [0.8, 0.5], [0.72, 0.38]]);
+    front(BLACK, [[0, 0.285], [0.42, 0.285], [0.49, 0.44], [0, 0.44]]); front(SILVER, [[0, 0.265], [0.5, 0.265], [0.5, 0.285], [0, 0.285]], 0.014);
+    // Arka: boydan boya siyah bant, üç pençeli stoplar, siyah tampon
+    rear(BLACK, [[0, 0.93], [0.83, 0.93], [0.83, 1.045], [0, 1.045]]); side(BLACK, [[-L, 0.93], [-1.84, 0.945], [-1.74, 1.05], [-L, 1.045]]);
+    for (const x of [0.4, 0.52, 0.64]) tail.project('#fff', 'rear', [[x, 0.945], [x + 0.065, 0.945], [x + 0.095, 1.03], [x + 0.03, 1.03]], 0.016, m);
+    tail.project('#fff', 'side', [[-2.04, 0.955], [-1.92, 0.955], [-1.86, 1.03], [-2.02, 1.03]], 0.016, m);
+    rear(PLASTIC, [[0, 0.26], [0.9, 0.26], [0.9, 0.57], [0, 0.55]]); side(PLASTIC, [[-L, 0.26], [-1.75, 0.26], [-1.77, 0.57], [-L, 0.57]]); rear(SILVER, [[0, 0.52], [0.48, 0.52], [0.44, 0.548], [0, 0.548]], 0.014);
+    m.both((s) => m.box(CHROME, 0.2, 0.06, 0.06, s * 0.5, 0.31, -L - 0.005)); tail.project('#fff', 'rear', [[0.66, 0.4], [0.75, 0.4], [0.75, 0.45], [0.66, 0.45]], 0.016, m);
+    // Spoyler, tavan rayları, aynalar
+    m.box(BLACK, 1.16, 0.035, 0.26, 0, 1.43, -1.68);
+    m.both((s) => { m.bar(BLACK, [s * 0.57, 1.46, 0.1], [s * 0.57, 1.525, -0.3], 0.02); m.bar(BLACK, [s * 0.57, 1.525, -0.3], [s * 0.57, 1.51, -1.1], 0.02); m.bar(BLACK, [s * 0.57, 1.51, -1.1], [s * 0.57, 1.43, -1.5], 0.02); m.box(BLACK, 0.2, 0.13, 0.12, s * (W + 0.07), 1.07, 0.6); m.box(BLACK, 0.14, 0.03, 0.06, s * (W - 0.02), 1.01, 0.62); });
   },
   crv(m, tail, c, P) {
     const W = c.width / 2, L = c.length / 2, GREY = '#4a4e52';
@@ -174,8 +219,8 @@ const BUILD = {
     m.both((s) => { m.box(P, 0.19, 0.17, 0.12, s * (W + 0.07), 1.14, 0.68); m.box(BLACK, 0.12, 0.04, 0.06, s * (W - 0.02), 1.08, 0.7); });
   },
 };
-const PLATES = { golf: ['08 GLF 07', 0.42, 0, 0.6], p2008: ['08 PJ 2008', 0.36, 0, 0.6], crv: ['08 CRV 06', 0.42, 0.52, 0.74] }; // [yazı, ön y, arka x, arka y]
-const RIMS = { golf: [5, '#b9bdc0'], p2008: [8, '#a9adb0'], crv: [6, '#c4c7c9'] };
+const PLATES = { golf: ['08 GLF 07', 0.42, 0, 0.6], p2008: ['08 PJ 2008', 0.47, 0, 0.74], crv: ['08 CRV 06', 0.42, 0.52, 0.74] }; // [yazı, ön y, arka x, arka y]
+const RIMS = { golf: [5, '#b9bdc0'], p2008: [10, '#a9adb0'], crv: [6, '#c4c7c9'] };
 
 /** { car, body, wheels: [{steer, spin}], tail } döner. Grup merkezi fizikteki gövde merkezidir. */
 export function createCarMesh(id) {
@@ -184,6 +229,8 @@ export function createCarMesh(id) {
   const tail = new THREE.MeshBasicMaterial({ color: '#7a1512', side: THREE.DoubleSide }), tm = t.mesh(); tm.material = tail; tm.castShadow = false; body.add(tm);
   const [text, fy, rx, ry] = PLATES[id], pm = new THREE.MeshLambertMaterial({ map: plateTexture(text) }), pg = new THREE.PlaneGeometry(0.5, 0.11);
   const front = new THREE.Mesh(pg, pm), rear = new THREE.Mesh(pg, pm); front.position.set(0, fy, c.length / 2 + (id === 'crv' ? 0.066 : 0.03)); rear.position.set(rx, ry, -c.length / 2 + (id === 'crv' ? 0.02 : -0.024)); rear.rotation.y = Math.PI; body.add(front, rear);
+
+  if (m.solid) { front.position.z = m.depth('front', 0.2, fy) + 0.03; rear.position.z = m.depth('rear', 0.25, ry) - 0.02; }
 
   const R = c.wheelRadius, w = c.tyreWidth, wm = new Mesher(), [spokes, rim] = RIMS[id], N = 16;
   for (let i = 0; i < N; i++) {

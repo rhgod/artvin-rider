@@ -16,7 +16,7 @@ const item = (group, name, v, detail) => { (parts[group] ??= []).push(v); if (v 
 const M = {}; for (const c of cars) for (const s of styles) M[`${c} ${s}`] = measure(c, s);
 
 // 1. Gerçek araca yakınlık (Gerçekçi versiyon; kaynaklar docs/araclar.md)
-const REAL = { golf: { t100: 9.3, top: 203, stop: 38 }, p2008: { t100: 9.9, top: 191, stop: 40 }, crv: { t100: 10, top: 177, stop: 44 } };
+const REAL = { golf: { t100: 9.3, top: 203, stop: 38 }, p2008: { t100: 9.3, top: 200, stop: 40 }, crv: { t100: 10, top: 177, stop: 44 } };
 for (const c of cars) {
   const m = M[`${c} gercekci`], r = REAL[c];
   item('Gerçeklik', `${c} 0-100`, within(m.t100 / r.t100, 0.95, 1.05, 0.2), `${m.t100.toFixed(1)} / ${r.t100} sn`);

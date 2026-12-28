@@ -103,11 +103,11 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
 
   // --- Büyük harita ---
   const box = el('section', 'ar-map'), side = el('div', 'ar-side'), find = el('input'), list = el('div', 'ar-list'), info = el('div', 'ar-card'), key = el('div', 'ar-key'), viewBox = el('div', 'ar-view'), cv = el('canvas'), c = cv.getContext('2d'), tools = el('div', 'ar-tools');
-  box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Harita'); find.type = 'search'; find.placeholder = 'Yer adı ya da konum (41.25, 42.35)'; find.setAttribute('aria-label', find.placeholder);
+  box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Harita'); find.type = 'search'; find.placeholder = 'Köy, dükkân ya da koordinat'; find.setAttribute('aria-label', find.placeholder);
   const used = ORDER.filter(s => meta.roads.some(r => r.surface === s)).reverse(); key.innerHTML = used.map(s => `${swatch(s)}<span>${SURFACE_NAMES[s]}</span>`).join('');
   const btn = (text, fn, cls) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', () => { b.blur(); fn(); }); return b; };
   const view = { x: 0, z: 0, k: .1 };
-  tools.append(btn('Konumum', () => { view.x = car.x; view.z = car.z; view.k = Math.max(view.k, .35); dirty = true; }), btn('Tüm harita', () => { whole(); }), btn('Kapat (M)', () => toggle()));
+  tools.append(btn('Konumum', () => { view.x = car.x; view.z = car.z; view.k = Math.max(view.k, .35); dirty = true; }), btn('Tüm harita', () => { whole(); }), btn(matchMedia('(pointer: coarse)').matches ? 'Kapat' : 'Kapat (M)', () => toggle()));
   side.append(el('h2', '', 'Harita'), find, list, info, key); viewBox.append(cv, tools, el('div', 'ar-credit', '© OpenStreetMap contributors · Microsoft (ODbL) · Copernicus DEM · ESA WorldCover')); box.append(side, viewBox); root.append(box);
   let picked = null, open = false;
   const fold = s => s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');

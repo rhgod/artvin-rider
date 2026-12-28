@@ -3,7 +3,7 @@ import GUI from 'lil-gui';
 import { STYLES } from './styles.js';
 
 export function createTuning(garage, mirrors) {
-  const gui = new GUI({ title: 'Sürüş ayarları', width: Math.min(330, innerWidth - 32) });
+  const gui = new GUI({ title: 'İnce ayar', width: Math.min(330, innerWidth - 32) });
   const values = { ...garage.setup() };
   const names = Object.fromEntries(Object.entries(STYLES).map(([id, s]) => [s.name, id])), state = { style: garage.style };
   gui.add(state, 'style', names).name('Sürüş versiyonu').onChange((id) => garage.setStyle(id));
@@ -27,6 +27,7 @@ export function createTuning(garage, mirrors) {
   const copy = gui.add({ copy: copyFn }, 'copy').name('Ayarları kopyala');
   gui.hide();
   return {
+    get open() { return !gui._hidden; },
     toggle: () => gui.show(gui._hidden),
     refresh() { Object.assign(values, garage.setup()); state.style = garage.style; for (const c of gui.controllersRecursive()) c.updateDisplay(); },
   };

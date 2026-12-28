@@ -25,14 +25,21 @@ export function createGarage(onChange) {
   };
 }
 
+/** Tork tablosundan en yüksek güç */
+export const horsepower = (car) => Math.round(Math.max(...car.engine.torque.map(([rpm, nm]) => (rpm * nm) / 7127)));
+/** Dar yere sığan ad: "Golf 7" */
+const short = (name) => name.replace(/^\S+ /, '').replace(/ \(?20\d\d\)?$/, '');
+
 /** Menüdeki araç ve versiyon düğmeleri */
-export function createPicker(garage, { cars, styles, info }) {
+export function createPicker(garage, { cars, styles, carFacts, carInfo, styleInfo, carNow, styleNow }) {
   const add = (root, id, label, pick) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = id; b.append(...label); b.addEventListener('click', () => { pick(id); b.blur(); }); root.append(b); };
-  for (const [id, c] of Object.entries(CARS)) { const dot = document.createElement('i'); dot.style.background = c.color; const small = document.createElement('small'); small.textContent = c.engineName; add(cars, id, [dot, c.name.replace(' 2006', ''), small], garage.setCar); }
+  for (const [id, c] of Object.entries(CARS)) { const dot = document.createElement('i'); dot.style.background = c.color; const small = document.createElement('small'); small.textContent = c.engineName; const name = document.createElement('b'); name.textContent = short(c.name); add(cars, id, [dot, c.name.split(' ')[0], name, small], garage.setCar); }
   Object.entries(STYLES).forEach(([id, s], i) => { const n = document.createElement('small'); n.textContent = i + 1; add(styles, id, [n, s.name], garage.setStyle); });
   const refresh = () => {
     for (const [root, id] of [[cars, garage.car], [styles, garage.style]]) for (const b of root.children) b.setAttribute('aria-pressed', b.dataset.id === id);
-    info.replaceChildren(Object.assign(document.createElement('span'), { textContent: CARS[garage.car].blurb }), Object.assign(document.createElement('span'), { textContent: `${STYLES[garage.style].name}: ${STYLES[garage.style].hint}${garage.tweaked ? ' (ayarların değişik)' : ''}` }));
+    const c = CARS[garage.car], s = STYLES[garage.style];
+    carFacts.textContent = `${horsepower(c)} beygir, ${c.mass} kg, ${c.awd ? 'dört çeker' : 'önden çekiş'}`; carInfo.textContent = c.blurb; carNow.textContent = short(c.name);
+    styleInfo.textContent = `${s.hint}${garage.tweaked ? ' (İnce ayarla değiştirdin.)' : ''}`; styleNow.textContent = s.name;
   };
   refresh(); return refresh;
 }

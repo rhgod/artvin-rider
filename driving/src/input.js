@@ -3,7 +3,7 @@ const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'hand', ShiftLeft: 'run', ShiftRight: 'run',
 };
-const ACTIONS = { Space: 'jump', KeyR: 'reset', KeyC: 'camera', KeyT: 'tune', KeyN: 'mute', KeyM: 'map', KeyK: 'screen', KeyF: 'fly', KeyV: 'garage', KeyE: 'foot', KeyG: 'feedback', ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`Digit${n}`, `style${n}`])) };
+const ACTIONS = { Space: 'jump', KeyR: 'reset', KeyC: 'camera', KeyT: 'tune', KeyN: 'mute', KeyM: 'map', KeyK: 'screen', KeyF: 'fly', KeyV: 'garage', KeyE: 'foot', KeyG: 'feedback', KeyP: 'menu', Escape: 'back', ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`Digit${n}`, `style${n}`])) };
 
 /**
  * Basılı tuşlar. Tuşlar koduyla tutulur: W ile yukarı ok aynı işi yapsa da biri kalkınca öteki basılı kalır.
@@ -69,6 +69,7 @@ export function createInput(onAction) {
       if (hit(2)) onAction('camera');
       if (hit(1)) onAction('foot');
       if (hit(0)) onAction('jump');
+      if (hit(9)) onAction('menu');
       padButtons = now;
     }
     return out;

@@ -11,12 +11,12 @@ export function createChaseCamera(camera, track) {
   let spin = 0.75;
   return {
     /** Menü: aracın çevresinde yavaşça dolanır, aracı menünün yanında bırakır. */
-    showcase(dt, car, yawCar) {
+    showcase(dt, car, yawCar, near = 1) {
       spin += dt * 0.12;
-      const a = yawCar + spin, wide = innerWidth > 900, r = wide ? 6 : 7.5;
-      camera.position.set(car.x + Math.sin(a) * r, car.y + 1.25, car.z + Math.cos(a) * r);
+      const a = yawCar + spin, wide = innerWidth > innerHeight * 1.2, r = (wide ? 6 : 11) * near;
+      camera.position.set(car.x + Math.sin(a) * r, car.y + 1.25 * near, car.z + Math.cos(a) * r);
       camera.up.set(0, 1, 0); camera.lookAt(car.x, car.y + 0.1, car.z);
-      camera.fov = 42; camera.setViewOffset(innerWidth, innerHeight, wide ? -Math.min(300, innerWidth * 0.2) : 0, wide ? 0 : innerHeight * 0.3, innerWidth, innerHeight);
+      camera.fov = 42; camera.setViewOffset(innerWidth, innerHeight, wide ? -Math.min(300, innerWidth * (innerHeight < 460 ? 0.28 : 0.2)) : 0, wide ? 0 : innerHeight * 0.3, innerWidth, innerHeight);
       snap = true;
     },
     set angle(v) { spin = v; },

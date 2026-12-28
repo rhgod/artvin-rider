@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
   <title>Artvin Rider</title>
   <meta name="description" content="Artvin'in dar dağ yollarında uçuruma düşmeden yaylaya varmaya çalıştığın low poly sürüş oyunu." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 28 13 6l6 11 3-5 8 16z' fill='%23356b45'/><path d='M13 6l3.500 6.400-3.500 2-3-2z' fill='white'/></svg>" />
@@ -11,54 +11,76 @@
 <body>
   <canvas id="game"></canvas>
   <div id="hud" hidden>
-    <div id="run"><b id="time">0:00.0</b><span id="falls">Düşüş: 0</span></div>
-    <div id="climb"><i id="climb-fill"></i><span id="climb-text"></span></div>
-    <div id="gauge"><b id="speed">0</b><span>km/sa</span><div id="revs"><strong id="gear">1</strong><u><i id="rev"></i></u></div><em id="surface"></em><em id="ride"></em></div>
+    <div id="run"><b id="time">0:00.0</b><span id="falls">Düşüş: 0</span><div id="climb"><i id="climb-fill"></i></div><span id="climb-text"></span></div>
+    <div id="gauge"><b id="speed">0</b><span>km/sa</span><div id="revs"><strong id="gear">1</strong><u><i id="rev"></i></u></div><em id="surface"></em></div>
     <p id="notice" role="status"></p>
+    <p id="tip" role="status" hidden></p>
     <div id="buttons">
-      <button data-act="reset" title="Yola dön (R)">Yola dön</button>
-      <button data-act="garage" title="Araç ve sürüş versiyonu (V)">Araç</button>
-      <button data-act="camera" title="Kamera (C)">Kamera</button>
-      <button data-act="map" title="Harita (M)" hidden>Harita</button>
-      <button data-act="fly" title="Uçarak gez (F)" hidden>Uç</button>
-      <button data-act="tune" title="Sürüş ayarları (T)">Ayarlar</button>
-      <button data-act="screen" title="Araç ekranı: radyo, YouTube, Spotify (K)">Müzik</button>
-      <button data-act="audio" title="Ses ayarları (kapat/aç: N)">Ses</button>
-      <button data-act="feedback" title="Gördüğünü resmiyle bildir (G)" hidden>Bildir</button>
+      <button type="button" data-act="menu"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menü</span><kbd>Esc</kbd></button>
+      <button type="button" data-act="map" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg><span>Harita</span><kbd>M</kbd></button>
+      <button type="button" data-act="camera"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg><span>Kamera</span><kbd>C</kbd></button>
+      <button type="button" data-act="reset"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h11a5 5 0 0 1 0 10h-4M8 7l-4 4 4 4"/></svg><span>Yola dön</span><kbd>R</kbd></button>
+      <button type="button" data-act="screen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg><span>Müzik</span><kbd>K</kbd></button>
+      <button type="button" data-act="feedback" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h13l-3 4.5 3 4.500H5"/></svg><span>Bildir</span><kbd>G</kbd></button>
+      <button type="button" data-act="fly" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l18-9-6 17-4-7zM11 14l10-10"/></svg><span>Uçuşu bitir</span><kbd>F</kbd></button>
     </div>
   </div>
   <p id="screen-hint">Geri dönmek için ekranın dışına tıkla ya da Esc</p>
   <div id="touch" hidden>
-    <div><button data-key="left" aria-label="Sola">◀</button><button data-key="right" aria-label="Sağa">▶</button></div>
+    <div><button data-key="left" aria-label="Sola"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-8 7 8 7"/></svg></button><button data-key="right" aria-label="Sağa"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l8 7-8 7"/></svg></button></div>
     <div><button data-key="hand">El freni</button><button data-key="down">Fren</button><button data-key="up">Gaz</button></div>
   </div>
-  <section id="audio" aria-label="Ses ayarları" hidden></section>
-  <main id="menu">
+  <section id="audio" aria-label="Ses ayarları" tabindex="-1" hidden></section>
+  <main id="menu" class="loading">
     <h1>Artvin Rider</h1>
     <p id="menu-text">Yol dar, uçurum derin. Düşmeden yaylaya çık.</p>
-    <nav id="maps" aria-label="Harita" hidden></nav>
-    <section id="garage">
-      <div id="cars" role="group" aria-label="Araç"></div>
-      <div id="styles" role="group" aria-label="Sürüş versiyonu"></div>
-      <p id="pick-info"></p>
-    </section>
-    <button id="audio-open" type="button" data-act="audio">Ses ayarları</button>
+    <div id="menu-body">
+      <nav id="maps" aria-label="Harita" hidden></nav>
+      <section id="garage">
+        <div id="tabs" role="tablist" aria-label="Seçenekler">
+          <button type="button" role="tab" id="tab-car" aria-controls="pane-car">Araç<small></small></button>
+          <button type="button" role="tab" id="tab-style" aria-controls="pane-style">Sürüş<small></small></button>
+          <button type="button" role="tab" id="tab-person" aria-controls="pane-person">Karakter<small></small></button>
+          <button type="button" role="tab" id="tab-help" aria-controls="pane-help">Yardım<small>Kontroller</small></button>
+        </div>
+        <div id="pane-car" role="tabpanel" aria-labelledby="tab-car"><div id="cars" role="group" aria-label="Araç"></div><p id="car-facts"></p><p id="car-info"></p></div>
+        <div id="pane-style" role="tabpanel" aria-labelledby="tab-style"><div id="styles" role="group" aria-label="Sürüş tipi"></div><p id="style-info"></p></div>
+        <div id="pane-person" role="tabpanel" aria-labelledby="tab-person"><p>Araba durunca inip yürüyebilirsin. Üstünde ne olsun?</p></div>
+        <div id="pane-help" role="tabpanel" aria-labelledby="tab-help">
+          <dl id="keys">
+            <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Gaz, fren, direksiyon</dd></div>
+            <div><dt><kbd>Boşluk</kbd></dt><dd>El freni</dd></div>
+            <div><dt><kbd>R</kbd></dt><dd>Yola dön</dd></div>
+            <div><dt><kbd>C</kbd></dt><dd>Kamera, sürücü gözü</dd></div>
+            <div><dt><kbd>E</kbd></dt><dd>Arabadan in, bin</dd></div>
+            <div class="has-ui" hidden><dt><kbd>M</kbd></dt><dd>Harita, yol tarifi</dd></div>
+            <div class="has-ui" hidden><dt><kbd>F</kbd></dt><dd>Uçarak gez</dd></div>
+            <div><dt><kbd>K</kbd></dt><dd>Müzik ekranı</dd></div>
+            <div><dt><kbd>N</kbd></dt><dd>Sesi kapat, aç</dd></div>
+            <div><dt><kbd>V</kbd></dt><dd>Araç seç</dd></div>
+            <div><dt><kbd>1-6</kbd></dt><dd>Sürüş tipi</dd></div>
+            <div><dt><kbd>T</kbd></dt><dd>İnce ayar</dd></div>
+            <div class="has-feedback" hidden><dt><kbd>G</kbd></dt><dd>Geri bildirim yaz</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>Mola, geri</dd></div>
+          </dl>
+          <dl id="touch-help">
+            <div><dt>Sür</dt><dd>Solda yön okları, sağda gaz, fren ve el freni.</dd></div>
+            <div><dt>İn, yürü</dt><dd>Araba durunca “Arabadan in” çıkar. Solda sürükle: yürü. Sağda sürükle: etrafa bak.</dd></div>
+            <div class="has-ui" hidden><dt>Yol bul</dt><dd>Küçük haritaya dokun, bir yer seç, navigasyonu başlat.</dd></div>
+            <div class="has-feedback" hidden><dt>Bildir</dt><dd>Yanlış bir yer görürsen resmiyle birlikte bize yaz.</dd></div>
+          </dl>
+        </div>
+      </section>
+      <div id="acts">
+          <button type="button" data-act="audio"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6a8 8 0 0 1 0 12"/></svg><span>Ses</span></button>
+          <button type="button" data-act="fly" class="in-rest" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l18-9-6 17-4-7zM11 14l10-10"/></svg><span>Uçarak gez</span></button>
+          <button type="button" data-act="tune" class="in-rest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v6M5 14v6M12 4v2M12 10v10M19 4v9M19 17v3M3 12h4M10 8h4M17 15h4"/></svg><span>İnce ayar</span></button>
+          <button type="button" data-act="full" id="full" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Tam ekran</span></button>
+          <button type="button" data-act="restart" class="in-rest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.2-5.100M19 3v5h-5"/></svg><span>Baştan başla</span></button>
+          <button type="button" data-act="home" class="in-rest"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6"/></svg><span>Ana menü</span></button>
+      </div>
+    </div>
     <button id="start" disabled>Yükleniyor…</button>
-    <dl id="keys">
-      <div><dt>W A S D / oklar</dt><dd>Sürüş</dd></div>
-      <div><dt>Boşluk</dt><dd>El freni</dd></div>
-      <div><dt>E</dt><dd>Arabadan in, bin</dd></div>
-      <div><dt>R</dt><dd>Yola dön</dd></div>
-      <div><dt>C</dt><dd>Kamera, sürücü gözü</dd></div>
-      <div class="has-ui" hidden><dt>M</dt><dd>Harita, rota kurma</dd></div>
-      <div><dt>Fareyle sürükle</dt><dd>Sürücü gözünde etrafa bak</dd></div>
-      <div><dt>K</dt><dd>Araç ekranı, müzik</dd></div>
-      <div class="has-ui" hidden><dt>F</dt><dd>Uçarak gez</dd></div>
-      <div><dt>V, 1-6</dt><dd>Araç, sürüş versiyonu</dd></div>
-      <div><dt>T</dt><dd>İnce ayar</dd></div>
-      <div><dt>N</dt><dd>Sesi kapat, aç</dd></div>
-      <div class="has-feedback" hidden><dt>G</dt><dd>Geri bildirim yaz</dd></div>
-    </dl>
   </main>
   <script type="module" src="./src/main.js"></script>
 </body>

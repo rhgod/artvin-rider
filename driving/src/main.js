@@ -5,6 +5,7 @@ import { MAPS, loadMap } from './maps.js';
 import { DT, Simulation } from './simulation.js';
 import { createScene } from './scene.js';
 import { createChaseCamera } from './camera.js';
+import { createCockpit } from './cockpit.js';
 import { createInput } from './input.js';
 import { createSound } from './sound.js';
 import { createTuning, loadConfig } from './tuning.js';
@@ -27,7 +28,7 @@ async function boot() {
     return a;
   }));
   const config = loadConfig(), track = map.track, sim = new Simulation(RAPIER, track, config);
-  const view = createScene($('game'), sim, track, map.world), chase = createChaseCamera(view.camera, track), sound = createSound();
+  const view = createScene($('game'), sim, track, map.world), chase = createChaseCamera(view.camera, track), sound = createSound(), cockpit = createCockpit();
   const tuning = createTuning(config, () => sim.applyConfig());
   let playing = false, noticeUntil = 0;
 
@@ -35,8 +36,8 @@ async function boot() {
   const read = createInput((act) => {
     if (act === 'tune') tuning.toggle();
     if (!playing) return;
-    if (act === 'reset' && sim.state !== 'finished') sim.respawn();
-    if (act === 'camera') chase.next();
+    if (act === 'reset' && sim.state !== 'finished') sim.respawn(true);
+    if (act === 'camera') notice(chase.next(), 1);
     if (act === 'mute') notice(sound.toggle() ? 'Ses kapalı' : 'Ses açık', 1);
   });
   if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
@@ -93,7 +94,11 @@ async function boot() {
       }
     }
     view.updatePuffs(dt);
-    chase.update(dt, pos, quat, v.body.linvel(), sim.falling > 0, sim.index);
+    // Menüde ve düşerken araç dışarıdan görünür
+    const inside = chase.driver && playing && !sim.falling;
+    car.visible = !inside;
+    if (inside) { cockpit.update(dt, v, v.steer, input.throttle, pos, quat, view.camera); chase.snap(); }
+    else chase.update(dt, pos, quat, v.body.linvel(), sim.falling > 0, sim.index);
     view.sun.target.position.copy(pos); view.sun.position.copy(pos).add({ x: -70, y: 110, z: -60 });
     sound.update(v.speed, playing ? input.throttle : 0, v.skid);
 
@@ -108,14 +113,15 @@ async function boot() {
       $('surface').textContent = v.grounded ? SURFACES[v.wheels.find((w) => w.grounded).surface].label : 'Havada';
       const left = Math.max(0, track.finish - sim.near.s);
       $('climb-fill').style.height = `${(100 * Math.min(1, sim.near.s / track.finish)).toFixed(1)}%`;
-      $('climb-text').textContent = `${map.goal} ${left < 1000 ? `${Math.round(left / 10) * 10} m` : `${(left / 1000).toFixed(1).replace('.', ',')} km`}`;
+      $('climb-text').textContent = sim.offRoute ? (document.body.classList.contains('touch') ? 'Rota dışı' : 'Rota dışı, dönmek için R') : `${map.goal} ${left < 1000 ? `${Math.round(left / 10) * 10} m` : `${(left / 1000).toFixed(1).replace('.', ',')} km`}`;
       if (sim.state === 'finished') finish();
     }
     map.world?.update(view.camera);
     view.renderer.render(view.scene, view.camera);
+    if (inside) cockpit.draw(view.renderer);
     requestAnimationFrame(frame);
   }
-  if (params.has('auto')) window.artvin = { sim, view, track, start };
+  if (params.has('auto')) window.artvin = { chase, sim, view, track, start };
   requestAnimationFrame(frame);
 }
 

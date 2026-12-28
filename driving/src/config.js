@@ -80,5 +80,6 @@ export const SURFACES = {
   asphalt: { grip: 1, drag: 0.012, label: 'Asfalt' },
   wet: { grip: 0.72, drag: 0.014, label: 'Islak asfalt' },
   gravel: { grip: 0.62, drag: 0.03, label: 'Stabilize' },
+  town: { grip: 0.95, drag: 0.014, label: 'Beton' },
   ground: { grip: 0.55, drag: 0.06, label: 'Toprak' },
 };

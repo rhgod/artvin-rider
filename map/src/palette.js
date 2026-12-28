@@ -31,6 +31,9 @@ export const PALETTE = {
   sky: '#9cc3de', fog: '#bfd0d4', sunlight: '#fff0d2',
   // index = building.c: sıva grisi, somon, krem, açık mavi, kirli beyaz, sarı-turuncu, sıvasız tuğla
   facades: ['#a9a69e', '#e3a48f', '#e4d9bd', '#a9c0cb', '#e4e0d6', '#e0b468', '#a9583f'],
+  bright: ['#d9708f', '#6f9a78', '#7fa9c4', '#d98b4a'], // tek tük boyalı cephe
+  bands: ['#a23b45', '#24406e', '#c9803a', '#ece8de'], // balkon bandı
+  fascia: ['#2b5a9a', '#b3342b', '#e8e6df', '#2f6b4c', '#26292d', '#d8a62e'], // yazısız dükkân tabelası
   // galvanised, dull galvanised, light zinc, oxide red, red-brown, painted green
   roofs: ['#a9b0b3', '#969c9d', '#bcc2c3', '#9e3a34', '#7a4a35', '#5f7f6b'],
   rust: ['#a5978a', '#97887b'], // stained sheet, already mixed with the galvanised grey

@@ -52,6 +52,18 @@ export function createCockpit() {
     return (f) => { needle.rotation.z = (225 - 270 * Math.min(1.03, Math.max(0, f))) * (Math.PI / 180); };
   };
   const speedo = dial(0.445, 0.066, 8), rev = dial(0.275, 0.066, 7);
+  // Orta ekran: araç ekranının (K) küçük görüntüsü; çalan radyo şarkısını yazar
+  const cv = document.createElement('canvas'); cv.width = 384; cv.height = 216; const g2 = cv.getContext('2d'), shot = new THREE.CanvasTexture(cv); shot.colorSpace = THREE.SRGBColorSpace; let shown = null;
+  box(dark, 0.275, 0.165, 0.02, -0.02, 0.525, 0.6, 0.12);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.255, 0.1434), new THREE.MeshBasicMaterial({ map: shot })); face.position.set(-0.02, 0.5237, 0.5885); face.rotation.set(-0.12, Math.PI, 0, 'YXZ'); scene.add(face);
+  function setScreen(song) {
+    if (song === shown) return; shown = song;
+    g2.fillStyle = '#10231f'; g2.fillRect(0, 0, 384, 216); g2.fillStyle = '#23272b'; g2.fillRect(0, 0, 384, 44); g2.textAlign = 'center'; g2.fillStyle = '#fff7e3'; g2.font = '700 24px "Trebuchet MS", sans-serif'; g2.fillText(song ? 'Çalıyor' : 'Artvin Rider', 192, 31);
+    if (song) { g2.font = '700 34px "Trebuchet MS", sans-serif'; g2.fillText(song, 192, 118, 360); [26, 44, 34, 52, 30, 46, 24].forEach((h, i) => { g2.fillStyle = '#ffd23f'; g2.fillRect(107 + i * 26, 200 - h, 16, h); }); } else [['Radyo', '#c8321f'], ['YouTube', '#2f6fb2'], ['Spotify', '#6a4ba3']].forEach(([t, c], i) => { g2.fillStyle = c; g2.fillRect(14 + i * 121, 62, 114, 108); g2.fillStyle = '#fff'; g2.font = '700 23px "Trebuchet MS", sans-serif'; g2.fillText(t, 71 + i * 121, 124); });
+    if (!song) { g2.fillStyle = '#fff7e3'; g2.font = '20px "Trebuchet MS", sans-serif'; g2.fillText('Açmak için K', 192, 200); }
+    shot.needsUpdate = true;
+  }
+  setScreen('');
   // Direksiyon: sütun eğik durur, simit kendi ekseninde döner
   const column = new THREE.Group(); column.position.set(0.36, 0.345, 0.38); column.rotation.x = 0.38; scene.add(column);
   const wheel = new THREE.Group(); column.add(wheel);
@@ -74,7 +86,7 @@ export function createCockpit() {
   let turn = 0, swing = 0, rate = 0, pitch = 0, pitchRate = 0, look = 0, lastSpeed = 0, needleRev = 0;
   const inverse = new THREE.Quaternion(), sunDir = new THREE.Vector3(-70, 110, -60).normalize();
   return {
-    scene, camera, setCar,
+    scene, camera, setCar, setScreen,
     /** Direksiyon, göstergeler ve bakış. worldCamera aynı gözden dünyaya bakar. */
     update(dt, vehicle, steer, pos, quat, worldCamera) {
       const k = 1 - Math.exp(-12 * dt), v = vehicle.speed, kmh = Math.abs(v) * 3.6;

@@ -148,7 +148,7 @@ async function boot() {
     const showing = (!playing || resting) && !flying;
     if (view.camera.view?.enabled && !showing) view.camera.clearViewOffset();
     if (showing) { chase.showcase(dt, pos, Math.atan2(v.forward.x, v.forward.z)); }
-    else if (inside) { cockpit.update(dt, v, v.steer, pos, quat, view.camera); chase.snap(); }
+    else if (inside) { const r = screen.radio?.state; cockpit.setScreen(r?.playing ? r.song.title : ''); cockpit.update(dt, v, v.steer, pos, quat, view.camera); chase.snap(); }
     else if (flying) fly.update(dt);
     else chase.update(dt, pos, quat, v.body.linvel(), sim.falling > 0, sim.index);
     const lit = flying ? view.camera.position : pos;

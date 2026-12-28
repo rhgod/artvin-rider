@@ -64,7 +64,7 @@ function hipRoof(m, r, y, over, pitch, kind, rnd) {
 /** Sheet-metal gable in strips; the ridge runs along u. walls = gable end colour. */
 function gableRoof(m, r, y, over, pitch, kind, rnd, ends) {
   const U = r.hu + over, V = r.hv + over, t = 0.14, w = frame(r), n = Math.max(2, Math.round(U / 1.9));
-  const top = y + V * pitch, eave = y - 0.02, edge = tint(P.barrier, 0.62);
+  const top = y + V * pitch, eave = y - 0.02, edge = tint(P.timber[0], 0.9);
   for (const s of [1, -1]) {
     for (let i = 0; i < n; i++) {
       const u0 = s * (-U + (2 * U * i) / n), u1 = s * (-U + (2 * U * (i + 1)) / n);
@@ -207,23 +207,24 @@ function addBuilding(walls, detail, roofs, b, id, blocked) {
   const rnd = (k) => hash(id * 7.31 + k), house = b.k === 2, r = minRect(p);
   if (b.k === 3) return addVillageHouse(walls, detail, roofs, r, b, rnd);
   const cement = tint(P.facades[0]);
-  const wall = rnd(20) < 0.14 ? cement : tint(P.facades[b.c % P.facades.length]), low = wall.clone().multiplyScalar(0.88);
+  const wall = rnd(20) < 0.14 ? cement : rnd(25) < 0.16 ? tint(P.bright[Math.floor(rnd(27) * 4)]) : tint(P.facades[b.c % P.facades.length]), low = wall.clone().multiplyScalar(0.88);
   const concrete = tint(P.barrier, 0.7), glass = P.glass.map((h) => tint(h));
-  const band = wall.clone().lerp(tint(P.facades[2]), 0.5), sill = tint('#eceae3');
-  const rows = Math.max(1, Math.floor((b.hi - b.lo - 0.6) / STOREY)), ySplit = b.hi - rows * STOREY;
+  const band = rnd(28) < 0.55 ? tint(P.bands[Math.floor(rnd(29) * 4)]) : wall.clone().lerp(tint(P.facades[2]), 0.5), brick = rnd(26) < 0.25 ? tint(P.facades[6]) : null, wood = tint(P.timber[0]), sill = tint('#eceae3');
+  const rows = Math.max(1, b.g !== undefined ? Math.round((b.hi - b.g) / STOREY) : Math.floor((b.hi - b.lo - 0.6) / STOREY)), ySplit = b.hi - rows * STOREY;
   const len = p.map((q, i) => { const c = p[(i + 1) % p.length]; return Math.hypot(c[0] - q[0], c[1] - q[1]); });
-  const longest = len.indexOf(Math.max(...len)), shop = b.s ? rows >= 2 : !house && rows >= 3 && rnd(21) < 0.55;
-  const awning = tint(P.awnings[Math.floor(rnd(22) * P.awnings.length)]);
-  const banded = !house && rnd(23) < 0.4, framed = rnd(24) < 0.5;
+  const longest = len.indexOf(Math.max(...len)), shop = b.f || (b.s ? rows >= 2 : !house && rows >= 3 && rnd(21) < 0.55);
+  const banded = !house && rnd(23) < 0.4, framed = rnd(24) < 0.85;
   p.forEach((q, i) => {
     const e = p[(i + 1) % p.length], L = len[i];
     const d = [(q[0] - e[0]) / L, (q[1] - e[1]) / L], n = [-d[1], d[0]]; // d = left to right seen from outside
     const at = (s, y, o) => [e[0] + d[0] * s + n[0] * o, y, e[1] + d[1] * s + n[1] * o];
     const face = (m, s0, s1, y0, y1, o, c, ct) => m.quad(at(s0, y0, o), at(s1, y0, o), at(s1, y1, o), at(s0, y1, o), c, ct);
     face(walls, 0, L, b.lo, ySplit, 0, concrete);
-    face(walls, 0, L, ySplit, b.hi, 0, low, wall);
+    const front = b.f ? n[0] * b.f[0] + n[1] * b.f[1] > 0.7 : i === longest || L > len[longest] * 0.9;
+    const bare = brick && !front;
+    face(walls, 0, L, ySplit, b.hi, 0, bare ? brick : low, bare ? brick : wall);
     if (blocked(at(L / 2, 0, 1.2), b)) return; // party wall
-    const bays = Math.floor((L - 0.6) / (house ? 3.4 : 3.7)), shopSide = shop && L > 5 && (i === longest || L > len[longest] * 0.9);
+    const bays = Math.floor((L - 0.6) / (house ? 3.4 : 3.7)), shopSide = shop && L > 4 && front;
     const balconyBay = !house && bays >= 3 && rnd(i) < 0.65 ? Math.floor(rnd(i + 9) * (bays - 1)) : -1;
     for (let s = 0; s < rows; s++) {
       const y = b.hi - (s + 1) * STOREY, ground = s === rows - 1;
@@ -231,18 +232,31 @@ function addBuilding(walls, detail, roofs, b, id, blocked) {
       if (ground && shopSide) {
         for (let k = 0; k < bays; k++) {
           const c = (L * (k + 0.5)) / bays, h = (L / bays) * 0.42;
-          face(detail, c - h, c + h, y + 0.35, y + 2.35, 0.05, glass[k % 3 === 1 ? 1 : 0]);
+          face(detail, c - h - 0.09, c + h + 0.09, y + 0.26, y + 2.4, 0.05, sill);
+          face(detail, c - h, c - 0.05, y + 0.35, y + 2.3, 0.08, glass[k % 3 === 1 ? 1 : 0]);
+          face(detail, c + 0.05, c + h, y + (k % 2 ? 0.35 : 0.08), y + 2.3, 0.08, glass[1]);
         }
-        face(detail, 0.2, L - 0.2, y + 2.45, y + 2.98, 0.07, awning);
-        walls.quad(at(0.3, y + 2.15, 1.3), at(L - 0.3, y + 2.15, 1.3), at(L - 0.3, y + 2.62, 0.05), at(0.3, y + 2.62, 0.05), awning);
-        walls.quad(at(L - 0.3, y + 2.15, 1.3), at(0.3, y + 2.15, 1.3), at(0.3, y + 2.62, 0.05), at(L - 0.3, y + 2.62, 0.05), tint(P.barrier, 0.6));
+        // yan yana birkaç dükkân: her birinin tentesi ve yazısız tabelası ayrı renk
+        const units = Math.max(1, Math.round(L / 6));
+        for (let k = 0; k < units; k++) {
+          const s0 = (L * k) / units + 0.15, s1 = (L * (k + 1)) / units - 0.15, q = rnd(k * 5 + 60), a = tint(P.awnings[Math.floor(q * 4)]), o = 1.3 + rnd(k + 70) * 0.4;
+          face(detail, s0, s1, y + 2.5, y + 3.02, 0.09, tint(P.fascia[Math.floor(rnd(k * 3 + 80) * 6)]));
+          if (rnd(k + 90) < 0.22) continue;
+          walls.quad(at(s0, y + 2.1, o), at(s1, y + 2.1, o), at(s1, y + 2.55, 0.05), at(s0, y + 2.55, 0.05), a);
+          walls.quad(at(s1, y + 2.1, o), at(s0, y + 2.1, o), at(s0, y + 2.55, 0.05), at(s1, y + 2.55, 0.05), tint(P.barrier, 0.6));
+          walls.quad(at(s0, y + 1.88, o), at(s1, y + 1.88, o), at(s1, y + 2.1, o), at(s0, y + 2.1, o), a);
+        }
         continue;
       }
       const balc = balconyBay >= 0 && !ground;
       for (let k = 0; k < bays; k++) {
-        const c = (L * (k + 0.5)) / bays, door = balc && k === balconyBay, w = door ? 0.95 : 0.62, y0 = y + (door ? 0.12 : 0.95);
+        const c = (L * (k + 0.5)) / bays, door = balc && k === balconyBay, w = door ? 0.95 : 0.76, y0 = y + (door ? 0.12 : 0.95);
         if (!door && framed) face(detail, c - w - 0.1, c + w + 0.1, y0 - 0.1, y + 2.38, 0.05, sill);
         face(detail, c - w, c + w, y0, y + 2.28, 0.08, glass[rnd(k * 3 + s * 17 + i * 5) < 0.2 ? 1 : 0]);
+        if (framed) face(detail, c - 0.035, c + 0.035, y0, y + 2.28, 0.1, sill);
+        const q = rnd(k * 11 + s * 5 + i * 3 + 40);
+        if (q < 0.3) face(detail, c - w, c - w + 0.42, y0, y + 2.28, 0.09, sill); // perde
+        if (q > 0.93 && !door) { face(detail, c + w + 0.12, c + w + 0.26, y + 1.9, y + 4.4, 0.22, tint(P.barrier, 0.45)); } // soba borusu
       }
       if (balc) {
         const c0 = (L * balconyBay) / bays + 0.2, c1 = (L * (balconyBay + 2)) / bays - 0.2, o = 1.2, y1 = y + 0.98, yb = y - 0.15;
@@ -252,14 +266,18 @@ function addBuilding(walls, detail, roofs, b, id, blocked) {
         walls.quad(at(c0, yb, 0), at(c1, yb, 0), at(c1, yb, o), at(c0, yb, o), concrete);
         walls.quad(at(c0, y, o), at(c1, y, o), at(c1, y, 0), at(c0, y, 0), concrete);
         walls.quad(at(c1, y, o - 0.06), at(c0, y, o - 0.06), at(c0, y1, o - 0.06), at(c1, y1, o - 0.06), band);
+        if (rnd(s * 7 + i + 50) < 0.5) { // çanak anten
+          const m = c0 + 0.6, ring = Array.from({ length: 7 }, (_, j) => at(m + Math.cos(j * 1.047) * 0.42, y1 + 0.42 + Math.sin(j * 1.047) * 0.42, o + 0.1 + Math.sin(j * 1.047) * -0.12));
+          for (let j = 0; j < 6; j++) { detail.tri(at(m, y1 + 0.42, o - 0.02), ring[j], ring[j + 1], sill); detail.tri(at(m, y1 + 0.42, o - 0.02), ring[j + 1], ring[j], cement); }
+        }
       }
     }
   });
   // two thirds bare sheet metal, the rest oxide red, red-brown or green
   const x = rnd(1), kind = x < 0.66 ? Math.floor((x / 0.66) * 3) : x < 0.82 ? 3 : x < 0.95 ? 4 : 5;
   if (area(p) / r.A > 0.76) {
-    const over = house ? 0.55 : 0.75;
-    const y = rnd(4) < 0.68 ? gableRoof(roofs, r, b.hi, over, 0.36 + rnd(2) * 0.14, kind, rnd, low)
+    const over = house ? 0.7 : 1;
+    const y = rnd(4) < 0.68 ? gableRoof(roofs, r, b.hi, over, 0.36 + rnd(2) * 0.14, kind, rnd, rnd(30) < 0.5 ? wood : low)
       : hipRoof(roofs, r, b.hi, over, 0.36 + rnd(2) * 0.1, kind, rnd);
     const u = (rnd(3) - 0.5) * r.hu, s = rnd(12) < 0.5 ? 1 : -1;
     chimney(roofs, r, u, s * r.hv * 0.25, y(u, r.hv * 0.25), y(0, 0) + 0.7, cement);

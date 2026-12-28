@@ -99,6 +99,17 @@ export class Simulation {
     this.respawned = true; // kamera buna bakıp yerine atlar
   }
 
+  /** Aracı verilen yere en yakın yola koyar (haritadan ışınlanma). */
+  moveTo(x, z) {
+    const pose = this.track.roadNear?.(x, z);
+    if (!pose) return false;
+    const n = this.track.nearest(pose.x, pose.z);
+    if (n.dist < 1 && Math.abs(n.y - pose.y) < 2) { this.index = this.safeIndex = Math.max(this.track.startIndex, n.index); this.sidePose = null; }
+    else this.sidePose = pose;
+    this.respawn();
+    return true;
+  }
+
   step(input) {
     const v = this.vehicle, idle = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
     const locked = this.falling > 0;

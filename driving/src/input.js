@@ -3,7 +3,7 @@ const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'hand',
 };
-const ACTIONS = { KeyR: 'reset', KeyC: 'camera', KeyT: 'tune', KeyM: 'mute' };
+const ACTIONS = { KeyR: 'reset', KeyC: 'camera', KeyT: 'tune', KeyN: 'mute', KeyM: 'map', KeyF: 'fly' };
 
 export function createInput(onAction) {
   const held = new Set();

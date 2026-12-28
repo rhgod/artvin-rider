@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Quaternion, Vector3 } from 'three';
 import { SURFACES } from './config.js';
-import { MAPS, loadMap } from './maps.js';
+import { MAPS, loadMap, loadUI } from './maps.js';
 import { DT, Simulation } from './simulation.js';
 import { createScene } from './scene.js';
 import { createChaseCamera } from './camera.js';
@@ -30,16 +30,23 @@ async function boot() {
   const config = loadConfig(), track = map.track, sim = new Simulation(RAPIER, track, config);
   const view = createScene($('game'), sim, track, map.world), chase = createChaseCamera(view.camera, track), sound = createSound(), cockpit = createCockpit();
   const tuning = createTuning(config, () => sim.applyConfig());
-  let playing = false, noticeUntil = 0;
+  let playing = false, noticeUntil = 0, ui = null;
 
   const notice = (text, seconds = 2) => { $('notice').textContent = text; $('notice').classList.add('on'); noticeUntil = performance.now() + seconds * 1000; };
   const read = createInput((act) => {
     if (act === 'tune') tuning.toggle();
     if (!playing) return;
+    if (act === 'map') ui?.toggleMap();
+    if (act === 'fly') ui?.toggleFly();
     if (act === 'reset' && sim.state !== 'finished') sim.respawn(true);
     if (act === 'camera') notice(chase.next(), 1);
     if (act === 'mute') notice(sound.toggle() ? 'Ses kapalı' : 'Ses açık', 1);
   });
+  if (map.world && loadUI) {
+    const teleport = (x, z) => { if (sim.moveTo(x, z)) { chase.snap(); return true; } return false; };
+    ui = (await loadUI()).createMapUI({ map: map.world, camera: view.camera, dom: document.body, onNotice: notice, teleport });
+    for (const e of document.querySelectorAll('[data-act=map], [data-act=fly], .has-ui')) e.hidden = false;
+  }
   if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
 
   const start = () => {
@@ -66,7 +73,9 @@ async function boot() {
 
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.1); last = now; acc += dt;
-    const input = !playing ? idle : params.has('auto') ? autopilot(sim, 9) : read();
+    const flying = !!ui?.flying, paused = playing && (flying || ui?.mapOpen);
+    const input = !playing || paused ? idle : params.has('auto') ? autopilot(sim, 9) : read();
+    if (paused) acc = 0;
     while (acc >= DT) {
       a.p.copy(sim.vehicle.pos); a.q.copy(sim.vehicle.quat);
       sim.step(input); acc -= DT;
@@ -95,9 +104,10 @@ async function boot() {
     }
     view.updatePuffs(dt);
     // Menüde ve düşerken araç dışarıdan görünür
-    const inside = chase.driver && playing && !sim.falling;
+    const inside = chase.driver && playing && !sim.falling && !flying;
     car.visible = !inside;
     if (inside) { cockpit.update(dt, v, v.steer, input.throttle, pos, quat, view.camera); chase.snap(); }
+    else if (flying) chase.snap();
     else chase.update(dt, pos, quat, v.body.linvel(), sim.falling > 0, sim.index);
     view.sun.target.position.copy(pos); view.sun.position.copy(pos).add({ x: -70, y: 110, z: -60 });
     sound.update(v.speed, playing ? input.throttle : 0, v.skid);
@@ -116,6 +126,8 @@ async function boot() {
       $('climb-text').textContent = sim.offRoute ? (document.body.classList.contains('touch') ? 'Rota dışı' : 'Rota dışı, dönmek için R') : `${map.goal} ${left < 1000 ? `${Math.round(left / 10) * 10} m` : `${(left / 1000).toFixed(1).replace('.', ',')} km`}`;
       if (sim.state === 'finished') finish();
     }
+    const h = v.forward;
+    if (playing) ui?.update(dt, { x: pos.x, y: pos.y, z: pos.z, heading: Math.atan2(h.x, h.z), speed: v.speed });
     map.world?.update(view.camera);
     view.renderer.render(view.scene, view.camera);
     if (inside) cockpit.draw(view.renderer);

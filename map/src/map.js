@@ -11,6 +11,13 @@ import { addRoadside } from './roadside.js';
 
 const CH = 500, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+// Oyun metresi <-> gerçek enlem ve boylam (tools/geo.mjs ile aynı izdüşüm; (0,0) = Şavşat merkez)
+const LAT0 = 41.2525, LON0 = 42.3569, K = 6371008.8 * Math.PI / 180, KX = K * Math.cos(LAT0 * Math.PI / 180);
+/** x (doğu), z (güney) metre -> [enlem, boylam] */
+export const toLatLon = (x, z) => [LAT0 - z / K, LON0 + x / KX];
+/** enlem, boylam -> [x, z] metre */
+export const fromLatLon = (lat, lon) => [(lon - LON0) * KX, (LAT0 - lat) * K];
+
 export async function loadArtvinMap({ base = './data/' } = {}) {
   const data = await loadMapData(base), { meta, bin, hit, groundAt, heightAt } = data;
   const group = new THREE.Group(); group.name = 'artvin';
@@ -179,6 +186,7 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
   const map = {
     roadside,
     group, meta, base, routes: meta.routes, roads: meta.roads, groundAt, heightAt, put, hit,
+    toLatLon, fromLatLon,
     colliders: data.colliders, track: id => createTrack(data, id),
     /** Rota başlangıcı: konum + bakış açısı (rotation.y, ileri = +Z). */
     spawn(id = 'savsat') { const p = meta.routes.find(r => r.id === id).points, a = p[4], b = p[7]; return { position: [a[0], a[1] + .6, a[2]], heading: Math.atan2(b[0] - a[0], b[2] - a[2]) }; },

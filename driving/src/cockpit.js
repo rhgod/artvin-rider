@@ -1,0 +1,98 @@
+// Sürücü gözünden görünen araç içi. Dünya çizildikten sonra ayrı bir sahne olarak üstüne çizilir;
+// böylece çok yakındaki direksiyon ile kilometrelerce uzaktaki dağlar aynı karede sorunsuz durur.
+// Koordinatlar aracın yerel eksenleridir: +Z ileri, +X sol (direksiyon solda).
+import * as THREE from 'three';
+
+export const EYE = new THREE.Vector3(0.36, 0.74, -0.18);
+
+export function createCockpit() {
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(66, 1, 0.03, 12);
+  const mat = (color) => new THREE.MeshLambertMaterial({ color, flatShading: true });
+  const paint = mat('#c8372d'), dash = mat('#5a554c'), dark = mat('#33342f'), trim = mat('#8d7f68'), chrome = mat('#cfcdc4');
+  const sky = new THREE.HemisphereLight('#eef5f5', '#7d7564', 2.4), sun = new THREE.DirectionalLight('#ffe9c2', 1.5);
+  scene.add(sky, sun, sun.target);
+
+  const box = (m, w, h, d, x, y, z, rx = 0, parent = scene) => {
+    const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.x = rx; parent.add(o); return o;
+  };
+  const beam = (m, a, b, w, d) => { // iki nokta arasında direk
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), o = new THREE.Mesh(new THREE.BoxGeometry(w, d, A.distanceTo(B)), m);
+    o.position.copy(A).add(B).multiplyScalar(0.5); o.lookAt(B); scene.add(o);
+  };
+  // Kaput ve ön cam çerçevesi
+  box(paint, 1.5, 0.05, 1.1, 0, 0.42, 1.5, 0.05);
+  for (const s of [1, -1]) {
+    beam(paint, [s * 0.76, 0.42, 1.0], [s * 0.66, 0.99, 0.42], 0.07, 0.06);
+    beam(dark, [s * 0.735, 0.42, 0.97], [s * 0.638, 0.97, 0.4], 0.04, 0.05);
+    beam(paint, [s * 0.66, 0.99, 0.42], [s * 0.66, 0.99, -1.0], 0.07, 0.06);
+    beam(dark, [s * 0.68, 0.96, -0.5], [s * 0.76, 0.42, -0.5], 0.09, 0.06);
+    box(trim, 0.06, 0.5, 1.7, s * 0.77, 0.17, 0.15); box(dark, 0.09, 0.05, 1.7, s * 0.76, 0.43, 0.15);
+    box(paint, 0.2, 0.13, 0.1, s * 0.93, 0.52, 0.72); box(chrome, 0.17, 0.1, 0.01, s * 0.93, 0.52, 0.665); // yan aynalar
+  }
+  box(dark, 1.36, 0.075, 0.05, 0, 1.02, 0.43); box(trim, 1.3, 0.03, 1.4, 0, 1.05, -0.3);
+  // Ön panel
+  box(dash, 1.5, 0.1, 0.42, 0, 0.4, 0.82); box(dash, 1.5, 0.3, 0.1, 0, 0.22, 0.63); box(trim, 1.5, 0.012, 0.02, 0, 0.352, 0.575);
+  box(trim, 0.42, 0.16, 0.02, -0.42, 0.26, 0.575); box(dark, 0.3, 0.2, 0.03, 0, 0.23, 0.575);
+  for (const x of [-0.08, 0.08]) box(chrome, 0.1, 0.05, 0.02, x, 0.29, 0.555);
+  // Göstergeler
+  box(dark, 0.42, 0.18, 0.12, 0.36, 0.5, 0.63);
+  const dial = (x, r, ticks) => {
+    const g = new THREE.Group(); g.position.set(x, 0.51, 0.566); g.rotation.y = Math.PI; scene.add(g);
+    g.add(new THREE.Mesh(new THREE.CircleGeometry(r, 28), new THREE.MeshBasicMaterial({ color: '#f0ead6' })));
+    const ink = new THREE.MeshBasicMaterial({ color: '#23221f' });
+    for (let i = 0; i <= ticks; i++) {
+      const a = (225 - (270 * i) / ticks) * (Math.PI / 180), t = new THREE.Mesh(new THREE.PlaneGeometry(r * 0.2, r * 0.06), ink);
+      t.position.set(Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82, 0.001); t.rotation.z = a; g.add(t);
+    }
+    const needle = new THREE.Group(), n = new THREE.Mesh(new THREE.PlaneGeometry(r * 0.8, r * 0.08), new THREE.MeshBasicMaterial({ color: '#c8372d' }));
+    n.position.x = r * 0.34; needle.position.z = 0.002; needle.add(n); g.add(needle);
+    return (f) => { needle.rotation.z = (225 - 270 * Math.min(1.03, Math.max(0, f))) * (Math.PI / 180); };
+  };
+  const speedo = dial(0.445, 0.066, 8), rev = dial(0.275, 0.066, 7);
+  // Direksiyon: sütun eğik durur, simit kendi ekseninde döner
+  const column = new THREE.Group(); column.position.set(0.36, 0.345, 0.38); column.rotation.x = 0.38; scene.add(column);
+  const wheel = new THREE.Group(); column.add(wheel);
+  wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.015, 7, 26), dark));
+  box(dark, 0.36, 0.035, 0.018, 0, 0, 0, 0, wheel); box(dark, 0.035, 0.18, 0.018, 0, -0.09, 0, 0, wheel);
+  box(paint, 0.09, 0.07, 0.03, 0, 0, -0.005, 0, wheel); box(dark, 0.05, 0.05, 0.25, 0, 0, 0.13, 0, column);
+  // Dikiz aynası ve sallanan nazar boncuğu
+  box(dark, 0.26, 0.075, 0.03, 0, 0.915, 0.42); box(chrome, 0.235, 0.055, 0.01, 0, 0.915, 0.4);
+  const charm = new THREE.Group(); charm.position.set(0, 0.877, 0.42); scene.add(charm);
+  box(chrome, 0.003, 0.09, 0.003, 0, -0.045, 0, 0, charm);
+  [['#1f4fa3', 0.024, 0], ['#f4f4ee', 0.015, 0.005], ['#5fb0dc', 0.0095, 0.007], ['#14202b', 0.005, 0.009]].forEach(([c, r, z]) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.008, 16).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: c }));
+    m.position.set(0, -0.11, -z); charm.add(m);
+  });
+
+  let turn = 0, swing = 0, rate = 0, pitch = 0, pitchRate = 0, look = 0, lastSpeed = 0, needleRev = 0;
+  const inverse = new THREE.Quaternion(), sunDir = new THREE.Vector3(-70, 110, -60).normalize();
+  return {
+    scene, camera,
+    /** Direksiyon, göstergeler ve bakış. worldCamera aynı gözden dünyaya bakar. */
+    update(dt, vehicle, steer, throttle, pos, quat, worldCamera) {
+      const k = 1 - Math.exp(-12 * dt), v = vehicle.speed, kmh = Math.abs(v) * 3.6;
+      turn += (steer * 2.3 - turn) * k; wheel.rotation.z = -turn;
+      speedo(kmh / 160);
+      const gears = [0, 28, 52, 82, 118, 170]; let g = 0; while (g < 4 && kmh > gears[g + 1]) g++;
+      const want = 0.14 + 0.62 * ((kmh - gears[g] * 0.55) / (gears[g + 1] - gears[g] * 0.55)) + throttle * 0.08;
+      needleRev += (want - needleRev) * (1 - Math.exp(-7 * dt)); rev(needleRev);
+      // Boncuk: virajda ve frende savrulan küçük sarkaç
+      const h = Math.min(dt, 0.04), side = v * vehicle.body.angvel().y, accel = dt > 0 ? THREE.MathUtils.clamp((v - lastSpeed) / dt, -15, 15) : 0; lastSpeed = v;
+      rate += (-60 * swing - 2.2 * rate - side * 4) * h; swing = THREE.MathUtils.clamp(swing + rate * h, -0.9, 0.9); charm.rotation.z = swing;
+      pitchRate += (-60 * pitch - 2.2 * pitchRate + accel * 4) * h; pitch = THREE.MathUtils.clamp(pitch + pitchRate * h, -0.7, 0.7); charm.rotation.x = pitch;
+
+      look += (steer * 0.2 - look) * (1 - Math.exp(-4 * dt)); // viraja doğru hafif bakış
+      camera.position.copy(EYE); camera.up.set(0, 1, 0);
+      camera.lookAt(EYE.x + Math.sin(look), EYE.y - 0.09, EYE.z + Math.cos(look));
+      camera.aspect = worldCamera.aspect; camera.fov = camera.aspect < 1 ? 82 : 66; camera.updateProjectionMatrix();
+      sun.position.copy(sunDir).applyQuaternion(inverse.copy(quat).invert()).multiplyScalar(5);
+
+      worldCamera.position.copy(EYE).applyQuaternion(quat).add(pos);
+      worldCamera.quaternion.copy(quat).multiply(camera.quaternion);
+      worldCamera.fov = camera.fov; worldCamera.updateProjectionMatrix();
+    },
+    draw(renderer) {
+      renderer.autoClear = false; renderer.clearDepth(); renderer.render(scene, camera); renderer.autoClear = true;
+    },
+  };
+}

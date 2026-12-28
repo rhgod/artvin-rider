@@ -4,7 +4,8 @@ import { Euler, Quaternion } from 'three';
 import { Vehicle } from './vehicle.js';
 
 export const DT = 1 / 120;
-const FALL_DEPTH = 7; // yolun bu kadar altına inersen düştün sayılır
+const FALL_DEPTH = 7; // son bastığın yoldan bu kadar aşağı, dik bir inişle düşersen düştün sayılır
+const FALL_SLOPE = 0.35; // daha yatık yerler (çayır, tarla) uçurum değildir
 const FALL_VIEW = 2.6; // düşüşü izleme süresi
 
 export class Simulation {
@@ -55,7 +56,8 @@ export class Simulation {
 
     this.vehicle = new Vehicle(RAPIER, world, config, (collider, x, z) => {
       const n = track.nearest(x, z, this.index);
-      return n.dist <= n.half + 0.05 ? n.surface : 'ground';
+      if (n.dist <= n.half + 0.05 && Math.abs(n.y - this.vehicle.pos.y) < 3) return n.surface;
+      return track.surfaceAt?.(x, this.vehicle.pos.y, z) ?? 'ground';
     });
     this.falls = 0;
     this.restart();
@@ -70,6 +72,7 @@ export class Simulation {
   /** Baştan başla. */
   restart() {
     this.index = this.safeIndex = this.track.startIndex;
+    this.sidePose = null;
     this.time = 0; this.state = 'ready'; this.falls = 0;
     this.track.cones.forEach((c, i) => {
       const b = this.cones[i];
@@ -80,11 +83,18 @@ export class Simulation {
     this.respawn();
   }
 
-  /** Son güvenli noktaya dön. */
-  respawn() {
+  /** Son güvenli noktaya dön. toRoute: başka bir yoldaysan da rotaya dön (R tuşu). */
+  respawn(toRoute = false) {
+    const side = !toRoute && this.sidePose;
     this.index = this.safeIndex;
     this.falling = 0; this.stuck = 0;
-    this.vehicle.reset(this.track.pose(this.index));
+    const pose = side || this.track.pose(this.index);
+    this.vehicle.reset(pose);
+    this.sidePose = this.nextSide = side || null;
+    this.trail = [];
+    this.lastRoad = { x: pose.x, y: pose.y + 0.7, z: pose.z };
+    this.offRoute = !!side;
+    this.lookup = 0;
     this.respawned = true; // kamera buna bakıp yerine atlar
   }
 
@@ -95,27 +105,53 @@ export class Simulation {
     this.world.step();
     v.readPose();
 
-    const near = this.track.nearest(v.pos.x, v.pos.z, this.index);
+    let near = this.track.nearest(v.pos.x, v.pos.z, this.index);
+    const onRoute = (n) => n.dist < n.half + 2 && Math.abs(n.y - v.pos.y) < 4;
+    // Rotadan çıkıp başka bir yerinden geri girildiyse yeni yeri bul
+    if (!onRoute(near) && (this.lookup += DT) > 0.25) {
+      this.lookup = 0;
+      const all = this.track.nearest(v.pos.x, v.pos.z);
+      if (onRoute(all)) near = all;
+    }
     this.near = near;
-    const depth = near.y - v.pos.y;
+    if (this.state === 'running') this.time += DT;
     if (locked) {
       this.falling += DT;
-      if (this.state === 'running') this.time += DT;
       if (this.falling > FALL_VIEW) this.respawn();
       return;
     }
-    if (this.state === 'running') this.time += DT;
-    if (depth > FALL_DEPTH) { this.falling = DT; this.falls++; return; }
+
+    // Tekerleklerden biri herhangi bir yola basıyorsa düşme yoktur; ölçü son basılan yoldur.
+    const onRoad = v.wheels.some((w) => w.grounded && w.surface !== 'ground');
+    const p = v.pos, last = this.lastRoad;
+    if (onRoad) { last.x = p.x; last.y = p.y; last.z = p.z; }
+    const drop = last.y - p.y;
+    this.trail.push(p.y);
+    const recent = (this.trail.length > 180 ? this.trail.shift() : this.trail[0]) - p.y; // son 1,5 saniyedeki iniş
+    if (!onRoad && drop > FALL_DEPTH && (drop > FALL_SLOPE * Math.hypot(p.x - last.x, p.z - last.z) || recent > FALL_DEPTH)) {
+      this.falling = DT; this.falls++; return;
+    }
 
     // Ters dönüp ya da yoldan inip kaldıysa yola geri koy
-    const helpless = v.up.y < 0.35 || (near.dist > near.half + 3 && Math.abs(v.speed) < 1);
+    const helpless = v.up.y < 0.35 || (!onRoad && !onRoute(near) && Math.abs(v.speed) < 1);
     this.stuck = helpless ? this.stuck + DT : 0;
     if (this.stuck > 2.2) return this.respawn();
 
-    if (near.dist < near.half + 2) {
-      this.index = near.index;
+    if (onRoute(near)) {
+      this.index = near.index; this.offRoute = false;
       const facing = v.forward.x * this.track.road[near.index].dx + v.forward.z * this.track.road[near.index].dz;
-      if (v.grounded === 4 && near.dist < near.half - 0.5 && facing > 0.5) this.safeIndex = Math.max(this.track.startIndex, near.index - 5);
+      if (v.grounded === 4 && near.dist < near.half - 0.5 && facing > 0.5) {
+        this.safeIndex = Math.max(this.track.startIndex, near.index - 5); this.sidePose = this.nextSide = null;
+      }
+    } else {
+      this.offRoute = true;
+      // Başka bir yolda: düşerse buraya yakın bir yere dönsün
+      const whole = v.grounded === 4 && v.up.y > 0.9 && v.wheels.every((w) => w.surface !== 'ground');
+      const o = this.nextSide;
+      if (whole && (!o || Math.hypot(o.x - p.x, o.z - p.z) > 12)) {
+        this.nextSide = { x: p.x, y: p.y - 0.7, z: p.z, yaw: Math.atan2(v.forward.x, v.forward.z) };
+        this.sidePose = o ?? this.nextSide;
+      }
     }
     if (this.state === 'ready' && near.s > this.track.timerStart) this.state = 'running';
     if (this.state === 'running' && near.s > this.track.finish && near.dist < near.half + 2) this.state = 'finished';

@@ -1,11 +1,20 @@
 // Takip kamerası. Araç düşerken yukarıdan izler.
 import { Vector3 } from 'three';
 
+export const VIEWS = ['Takip kamerası', 'Uzak kamera', 'Kaput kamerası', 'Sürücü gözü'];
+const KEY = 'artvin-rider-view';
+
 export function createChaseCamera(camera, track) {
   const pos = new Vector3(), look = new Vector3(), dir = new Vector3(0, 0, 1), tmp = new Vector3();
   let mode = 0, yaw = 0, snap = true;
+  try { mode = Number(localStorage.getItem(KEY)) % VIEWS.length || 0; } catch { /* yoksay */ }
   return {
-    next() { mode = (mode + 1) % 3; snap = true; },
+    next() {
+      mode = (mode + 1) % VIEWS.length; snap = true;
+      try { localStorage.setItem(KEY, String(mode)); } catch { /* yoksay */ }
+      return VIEWS[mode];
+    },
+    get driver() { return mode === 3; },
     snap() { snap = true; },
     update(dt, car, quat, vel, falling, hint) {
       const fwd = tmp.set(0, 0, 1).applyQuaternion(quat);
@@ -24,7 +33,7 @@ export function createChaseCamera(camera, track) {
       let d = want - yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
       if (!falling) yaw += snap ? d : d * (1 - Math.exp(-5 * dt));
       dir.set(Math.sin(yaw), 0, Math.cos(yaw));
-      const back = (mode ? 9.5 : 6.2) + Math.min(speed, 35) * 0.05, high = mode ? 4.6 : 2.5;
+      const back = (mode === 1 ? 9.5 : 6.2) + Math.min(speed, 35) * 0.05, high = mode === 1 ? 4.6 : 2.5;
       if (!falling) {
         const y = snap ? car.y : pos.y + (car.y - pos.y) * (1 - Math.exp(-9 * dt));
         pos.set(car.x, y, car.z);
@@ -34,6 +43,10 @@ export function createChaseCamera(camera, track) {
         look.copy(pos).addScaledVector(dir, 5); look.y += 0.9;
       } else {
         // Düşüş: yukarıdan ve yakından izle
+        if (snap) { // araç içinden düşüldüyse dışarı çık
+          camera.position.set(car.x - fwd.x * 9, car.y + 8, car.z - fwd.z * 9); look.copy(car);
+          yaw = Math.atan2(fwd.x, fwd.z);
+        }
         const dx2 = camera.position.x - car.x, dz2 = camera.position.z - car.z, h = Math.hypot(dx2, dz2) || 1, k = 1 - Math.exp(-3.5 * dt);
         const tx = car.x + (dx2 / h) * 9, tz = car.z + (dz2 / h) * 9, n = track.nearest(tx, tz);
         const ty = Math.max(car.y + 8, track.terrainHeight(tx, tz, n) + 3);

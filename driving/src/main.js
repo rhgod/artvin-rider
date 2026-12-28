@@ -30,28 +30,41 @@ async function boot() {
   const config = loadConfig(), track = map.track, sim = new Simulation(RAPIER, track, config);
   const view = createScene($('game'), sim, track, map.world), chase = createChaseCamera(view.camera, track), sound = createSound(), cockpit = createCockpit();
   const tuning = createTuning(config, () => sim.applyConfig());
-  let playing = false, noticeUntil = 0, ui = null;
+  let playing = false, noticeUntil = 0, ui = null, fly = null, flying = false;
 
   const notice = (text, seconds = 2) => { $('notice').textContent = text; $('notice').classList.add('on'); noticeUntil = performance.now() + seconds * 1000; };
   const read = createInput((act) => {
     if (act === 'tune') tuning.toggle();
     if (!playing) return;
-    if (act === 'map') ui?.toggleMap();
-    if (act === 'fly') ui?.toggleFly();
+    if (act === 'map') ui?.toggle();
+    if (act === 'fly' && fly) setFly(!flying);
     if (act === 'reset' && sim.state !== 'finished') sim.respawn(true);
     if (act === 'camera') notice(chase.next(), 1);
     if (act === 'mute') notice(sound.toggle() ? 'Ses kapalı' : 'Ses açık', 1);
   });
+  function setFly(on) {
+    flying = on;
+    if (on) { const f = sim.vehicle.forward; fly.enter(view.camera.position.clone(), Math.atan2(f.x, f.z)); } else { fly.exit(); chase.snap(); }
+    document.body.classList.toggle('flying', on);
+  }
   if (map.world && loadUI) {
     const teleport = (x, z) => { if (sim.moveTo(x, z)) { chase.snap(); return true; } return false; };
-    ui = (await loadUI()).createMapUI({ map: map.world, camera: view.camera, dom: document.body, onNotice: notice, teleport });
+    const mod = await loadUI(), root = document.createElement('div'); root.id = 'map-ui'; $('hud').after(root); root.hidden = true;
+    fly = mod.createFly({ camera: view.camera, canvas: $('game'), map: map.world });
+    const flyTo = (x, z) => {
+      if (ui.open) ui.toggle();
+      if (!flying) setFly(true);
+      const y = map.world.heightAt(x, z) ?? sim.vehicle.pos.y;
+      fly.enter(new Vector3(x, y + 90, z - 120), 0);
+    };
+    ui = mod.createMapUI({ root, map: map.world, notice, teleport: (x, z) => { if (flying) setFly(false); return teleport(x, z); }, flyTo });
     for (const e of document.querySelectorAll('[data-act=map], [data-act=fly], .has-ui')) e.hidden = false;
   }
   if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
 
   const start = () => {
     sim.restart(); playing = true; sound.start();
-    $('menu').hidden = true; $('hud').hidden = false; $('touch').hidden = !document.body.classList.contains('touch');
+    $('menu').hidden = true; $('hud').hidden = false; if (ui) $('map-ui').hidden = false; $('touch').hidden = !document.body.classList.contains('touch');
     $('start').blur();
   };
   $('start').addEventListener('click', start);
@@ -73,7 +86,7 @@ async function boot() {
 
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.1); last = now; acc += dt;
-    const flying = !!ui?.flying, paused = playing && (flying || ui?.mapOpen);
+    const paused = playing && (flying || ui?.open);
     const input = !playing || paused ? idle : params.has('auto') ? autopilot(sim, 9) : read();
     if (paused) acc = 0;
     while (acc >= DT) {
@@ -107,9 +120,10 @@ async function boot() {
     const inside = chase.driver && playing && !sim.falling && !flying;
     car.visible = !inside;
     if (inside) { cockpit.update(dt, v, v.steer, input.throttle, pos, quat, view.camera); chase.snap(); }
-    else if (flying) chase.snap();
+    else if (flying) fly.update(dt);
     else chase.update(dt, pos, quat, v.body.linvel(), sim.falling > 0, sim.index);
-    view.sun.target.position.copy(pos); view.sun.position.copy(pos).add({ x: -70, y: 110, z: -60 });
+    const lit = flying ? view.camera.position : pos;
+    view.sun.target.position.copy(lit); view.sun.position.copy(lit).add({ x: -70, y: 110, z: -60 });
     sound.update(v.speed, playing ? input.throttle : 0, v.skid);
 
     if (sim.falls !== falls) { falls = sim.falls; if (falls) notice('Uçuruma düştün!', 2.4); }
@@ -127,7 +141,7 @@ async function boot() {
       if (sim.state === 'finished') finish();
     }
     const h = v.forward;
-    if (playing) ui?.update(dt, { x: pos.x, y: pos.y, z: pos.z, heading: Math.atan2(h.x, h.z), speed: v.speed });
+    if (playing) ui?.update(dt, { x: pos.x, y: pos.y, z: pos.z, yaw: Math.atan2(h.x, h.z), speed: v.speed });
     map.world?.update(view.camera);
     view.renderer.render(view.scene, view.camera);
     if (inside) cockpit.draw(view.renderer);

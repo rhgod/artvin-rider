@@ -47,3 +47,5 @@ button:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
   #touch button { min-width: 54px; height: 60px; font-size: 13px; } #touch div { gap: 6px; }
 }
 @media (max-height: 460px) { #menu { bottom: 12px; padding: 16px 20px; } #keys { display: none; } }
+
+.flying #gauge, .flying #climb, .flying #touch { display: none; }

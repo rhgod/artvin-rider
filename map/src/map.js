@@ -118,7 +118,25 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
 
   // --- Binalar ve simge yapılar ---
   const put = (o, x, z, ry = 0, dy = 0) => { o.position.set(x, (hit(x, z)?.y ?? 0) + dy, z); o.rotation.y = ry; group.add(o); return o; };
-  const town = buildTown(meta.buildings); town.name = 'binalar'; group.add(town);
+  { // 1 km'lik bölgeler halinde, uzakta gizlenir
+    const by = new Map(); for (const b of meta.buildings) if (b.k !== 9) { const k = Math.floor(b.p[0][0] / 1000) + ',' + Math.floor(b.p[0][1] / 1000); (by.get(k) ?? by.set(k, []).get(k)).push(b); }
+    for (const [k, l] of by) { const t = buildTown(l), c = new THREE.Box3().setFromObject(t).getCenter(new THREE.Vector3()); t.name = 'binalar ' + k; lod.push({ m: t, near: 0, far: 4200, c }); lod.push({ m: t.getObjectByName('town-detail'), near: 0, far: 1000, c }); group.add(t); }
+  }
+  scatter('çit', Props.createWoodFenceGeometry(), meta.fences ?? [], 600, .1); scatter('odun', Props.createWoodpileGeometry(), meta.wood ?? [], 500, .08);
+  {
+    const paint = ['#e8e6df', '#b9bdc0', '#8d2f2a', '#2e4a72', '#5b6064', '#c9b98f', '#3f5f49', '#d8d9d6'], l = meta.buildings.filter(b => b.k === 9), cars = l.length && new THREE.InstancedMesh(Props.createCarGeometry(), propMat, l.length);
+    if (cars) { l.forEach((b, i) => { dummy.position.set((b.p[0][0] + b.p[2][0]) / 2, b.lo, (b.p[0][1] + b.p[2][1]) / 2); dummy.rotation.set(-b.rx, b.ry, 0, 'YXZ'); dummy.scale.setScalar(1); dummy.updateMatrix(); cars.setMatrixAt(i, dummy.matrix); cars.setColorAt(i, new THREE.Color(paint[b.c % 8])); }); cars.computeBoundingSphere(); cars.name = 'park etmiş arabalar'; cars.castShadow = true; lod.push({ m: cars, near: 0, far: 1300, c: cars.boundingSphere.center }); group.add(cars); }
+  }
+  { // Merkezde desenli kaldırım ve bordür
+    const p = [], c = [], tone = ['#a8948a', '#b5aa92', '#a39a92'].map(h => new THREE.Color(h)), kerb = new THREE.Color('#c9c7be'), q4 = (a, b, d, e, k) => { for (const v of [a, b, d, a, d, e]) { p.push(...v); c.push(k.r, k.g, k.b); } }, C = meta.landmarks.center;
+    for (const r of meta.roads) if (r.kind === 'road' && !r.wall) for (const s of [-1, 1]) for (let i = 3; i < r.pts.length - 2; i++) {
+      const a = r.pts[i - 1], b = r.pts[i]; if (Math.hypot(a[0] - C[0], a[2] - C[2]) > 600) continue; const l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, d = r.pts[i + 1], e = r.pts[i - 2], n = (u, v) => { const m = Math.hypot(v[0] - u[0], v[2] - u[2]) || 1; return [-(v[2] - u[2]) / m * s, (v[0] - u[0]) / m * s]; }, na = n(e, b), nb = n(a, d), P = (q, m, o, up) => { const x = q[0] + m[0] * o, z = q[2] + m[1] * o; return [x, (hit(x, z)?.y ?? q[1]) + up, z]; }, h = r.half + (a[3] ?? 0);
+      if (hit(a[0] + na[0] * (h + 1.6), a[2] + na[1] * (h + 1.6))?.surface === 'asphalt' || hit(b[0] + nb[0] * (h + 1.6), b[2] + nb[1] * (h + 1.6))?.surface === 'asphalt') continue;
+      const f = (...q) => s > 0 ? q4(q[3], q[2], q[1], q[0], q[4]) : q4(...q), a0 = P(a, na, h + .08, .13), b0 = P(b, nb, h + .08, .13), a1 = P(a, na, h + 1.95, .13), b1 = P(b, nb, h + 1.95, .13); if (Math.abs(a1[1] - a0[1]) > .9 || Math.abs(b1[1] - b0[1]) > .9) continue;
+      const ak = [a0[0], a0[1] - .2, a0[2]], bk = [b0[0], b0[1] - .2, b0[2]]; f(a0, b0, bk, ak, kerb); const m = (u, v, t) => u.map((x, k) => x + (v[k] - x) * t); for (let t = 0; t < 3; t++) { const u = m(a0, b0, t / 3), v = m(a0, b0, (t + 1) / 3), w = m(a1, b1, (t + 1) / 3), y = m(a1, b1, t / 3); f(u, y, w, v, tone[(i + t) % 3]); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.name = 'kaldırımlar'; m.receiveShadow = true; group.add(m);
+  }
   if (meta.signs?.length) group.add(createShopSigns(meta.signs));
   for (const b of meta.buildings) if (b.k === 1) {
     // en uzun kenara göre hizala
@@ -153,6 +171,14 @@ function decorate(map, L) {
   sign(at(41.2589, 42.3214), [{ text: 'Karagöl', arrow: 'right', box: true }, { text: 'Veliköy', arrow: 'right' }], 'direction');
   sign(at(41.2691, 42.2815), ['Bahçecik'], 'town');
   sign(at(41.2838, 42.2317) - 6, ['← Artvin', '← Rize', '← Trabzon', 'Meydancık →'], 'direction');
+  // Köy levhaları: adlar ve uzaklıklar OSM'den, direğin yeri ayrıma göre hesaplandı
+  for (const s of map.meta.roadSigns ?? []) { const o = s.half + 2.1; put(LM.createSign(s.lines, { kind: s.kind }), s.at[0] - s.dir[1] * o, s.at[2] + s.dir[0] * o, Math.atan2(-s.dir[0], -s.dir[1])); }
+  // Meydan: birkaç ladin ve yüksek projektör direği (2011 fotoğraflarına göre; bugünkü düzeni doğrulanmadı)
+  {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), C = L.center, inB = (x, z, m) => map.meta.buildings.some(b => Math.abs(b.p[0][0] - x) < 60 && b.p.some((p, i) => { const q = b.p[(i + 1) % b.p.length], dx = q[0] - p[0], dz = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - p[0] - dx * t, z - p[1] - dz * t) < m; })), spots = [];
+    for (let k = 0; k < 900 && spots.length < 5; k++) { const a = k * 2.4, r = 6 + k * .07, x = C[0] + Math.cos(a) * r, z = C[2] + Math.sin(a) * r; if (hit(x, z)?.surface !== 'town' || !map.roads.every(q => q.pts.every(p => Math.hypot(p[0] - x, p[2] - z) > q.half + 4.5)) || inB(x, z, 4) || spots.some(s => Math.hypot(s[0] - x, s[1] - z) < 5)) continue; spots.push([x, z]); }
+    spots.forEach(([x, z], i) => { const m = new THREE.Mesh(i ? Props.createConiferGeometry() : Props.createPoleGeometry(), mat); m.castShadow = true; m.scale.setScalar(i ? .75 : 1.9); put(m, x, z, i); });
+  }
   // Geniş ceplerde bekleyen kamyonlar
   for (const [lat, lon, colour, side] of [[41.2589, 42.3206, '#b5402f', 1], [41.25895, 42.3202, '#d8d5cb', 1], [41.2838, 42.2322, '#2f6a9a', 1]]) {
     const i = Math.min(main.length - 3, at(lat, lon)), a = main[i], b = main[i + 1], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, spot = [side, -side].map(s => { const o = a[3] + 2.6, x = a[0] - (b[2] - a[2]) / l * o * s, z = a[2] + (b[0] - a[0]) / l * o * s; return { x, z, s, d: Math.abs((hit(x, z)?.y ?? 1e4) - a[1]) }; }).sort((p, q) => p.d - q.d)[0];
@@ -161,8 +187,9 @@ function decorate(map, L) {
   // Çayırlarda inekler, ot yığınları ve arı kovanları
   const free = (x, z, m) => !map.roads.some(q => q.pts.some(p => Math.abs(p[0] - x) < m && Math.abs(p[2] - z) < m));
   const hay = Props.createHayGeometry(), hive = Props.createBeehiveGeometry(), mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  for (let k = 0, cows = 0; k < 1500 && cows < 120; k++) {
-    const q = main[Math.floor(hash(k, 1) * main.length)], a = hash(k, 2) * 6.28, r = 16 + hash(k, 3) * 130, x = q[0] + Math.cos(a) * r, z = q[2] + Math.sin(a) * r, g = hit(x, z); if (!g || !['grass', 'meadow', 'field'].includes(g.surface) || Math.abs((hit(x + 4, z)?.y ?? 1e9) - g.y) > 1.8 || Math.abs((hit(x, z + 4)?.y ?? 1e9) - g.y) > 1.8 || !free(x, z, 9)) continue;
+  const line = [...main, ...(map.meta.spurs ?? []).flat().map(q => [q[0], 0, q[1]]), ...(map.meta.villages ?? []).flatMap(v => Array(40).fill(v.at))];
+  for (let k = 0, cows = 0; k < 2600 && cows < 190; k++) {
+    const q = line[Math.floor(hash(k, 1) * line.length)], a = hash(k, 2) * 6.28, r = 16 + hash(k, 3) * 130, x = q[0] + Math.cos(a) * r, z = q[2] + Math.sin(a) * r, g = hit(x, z); if (!g || !['grass', 'meadow', 'field'].includes(g.surface) || Math.abs((hit(x + 4, z)?.y ?? 1e9) - g.y) > 1.8 || Math.abs((hit(x, z + 4)?.y ?? 1e9) - g.y) > 1.8 || !free(x, z, 9)) continue;
     cows++; const t = k % 5; if (t < 2) put(Props.createCow(), x, z, a); else if (t < 4) { const m = new THREE.Mesh(hay, mat); m.castShadow = true; put(m, x, z, a); } else for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(hive, mat); m.castShadow = true; put(m, x + (i % 3) * 1.3, z + (i > 2 ? 1.5 : 0)); }
   }
 }

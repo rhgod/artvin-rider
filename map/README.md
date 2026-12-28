@@ -33,3 +33,8 @@ OSM'de çizilmemiş evler gerçek yerleşim alanlarının içine üretilmiştir 
 - Adlar düz yazıdır, logo kullanılmaz. Üstünde gerçek bina çizimi olmayan yerlere yola bakan tahmini bir bina konur: ad ve yer gerçek, binanın biçimi tahmindir.
 - Kent çevre yolundaki taş duvarlar (`wall`), vadi yolundaki seyrek bariyer (`wild`) ve yol levhalarının metinleri `docs/artvin-referans.md` 3. bölüme dayanır.
 - Keskin dönüşlerde asfalt genişler: `roads[].pts` içindeki 4. sayı eklenen yarım genişliktir (m).
+
+## Köyler
+- `tools/config.mjs` içindeki `VILLAGES` listesindeki köylere rotadan çıkan gerçek yol (OSM) bütünüyle kurulur; `SPUR` o yolun iki yanındaki ayrıntılı arazinin genişliğidir. Yeni köy eklemek için adını (OSM'deki yazımıyla) listeye koyup `npm run map` çalıştırın.
+- Gerçek: köy adları, yerleri, yolları ve ayrım levhalarındaki uzaklıklar. Tahmin: evlerin, samanlıkların, çitlerin ve köy camilerinin yeri ve biçimi (evler ESA yapılı alanlarına ve açık yamaçlara dağıtılır), levha direklerinin yeri, merkezdeki meydan ve kaldırım düzeni.
+- `meta.buildings` içinde `k: 9` park etmiş arabadır (binalar gibi katıdır, ayrı çizilir).

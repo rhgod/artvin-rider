@@ -513,3 +513,20 @@ export function createTruck(colour = '#b5402f') {
   m.box(0, 0.62, 3.59, 0.62, 0.14, 0.02, tint('#f1f0ea')); m.box(0, 0.62, -3.84, 0.62, 0.14, 0.02, tint('#f1f0ea'));
   return group('kamyon', m);
 }
+
+/** İstiflenmiş odun, 2,4 m, yerel X boyunca. */
+export function createWoodpileGeometry() {
+  const m = new Mesher(), cols = ['#8a6a48', '#a07d55', '#75583c'].map((h) => tint(h)), end = tint('#c9a877');
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 7 - (r === 3 ? 2 : 0); i++) m.box(-1.02 + i * 0.34 + (r === 3 ? 0.34 : 0), -0.15 + r * 0.32, 0, 0.31, 0.3, 0.8, cols[(i + r) % 3], { skip: 'd' });
+  for (let i = 0; i < 7; i++) m.box(-1.02 + i * 0.34, 0.25, 0, 0.2, 0.2, 0.83, end, { skip: 'udlr' });
+  return m.geometry();
+}
+
+/** Park etmiş köşeli sedan, 4,1 x 1,7 m, önü +Z. Gövde beyazdır; rengi örnekten gelir. */
+export function createCarGeometry() {
+  const m = new Mesher(), body = new THREE.Color(1, 1, 1), dark = new THREE.Color(0.05, 0.05, 0.055), glass = new THREE.Color(0.07, 0.1, 0.12), trim = new THREE.Color(0.35, 0.35, 0.35);
+  m.box(0, 0.3, 0, 1.68, 0.5, 4.08, body); m.box(0, 0.8, -0.2, 1.5, 0.56, 2.2, glass, { taper: 0.8, top: body, skip: 'd' });
+  for (const s of [1, -1]) { m.box(s * 0.68, 0.8, -0.2, 0.1, 0.5, 0.1, body, { skip: 'd' }); for (const z of [1.25, -1.25]) m.tube([s * 0.6, 0.3, z], [s * 0.87, 0.3, z], 0.3, 0.3, 8, dark, { capA: true, capB: true }); }
+  for (const s of [1, -1]) { m.box(0, 0.3, s * 2.05, 1.6, 0.16, 0.08, trim); for (const x of [0.62, -0.62]) m.box(x, 0.58, s * 2.045, 0.3, 0.14, 0.03, s > 0 ? new THREE.Color(1, 0.97, 0.85) : new THREE.Color(0.5, 0.05, 0.04)); }
+  return m.geometry();
+}

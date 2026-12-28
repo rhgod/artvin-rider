@@ -5,11 +5,12 @@ import Delaunator from 'delaunator';
 import CtMod from '@kninnug/constrainautor';
 import ClipperLib from 'clipper-lib';
 import { BBOX, toXZ, dem, cover } from './geo.mjs';
-import { ROUTES, DETAIL, RIVERS, TOWN, LANDMARKS, VALLEY } from './config.mjs';
+import { ROUTES, DETAIL, RIVERS, TOWN, LANDMARKS, VALLEY, VILLAGES, SPUR } from './config.mjs';
 import { PLACES } from './places.mjs';
 const Constrainautor = CtMod.default ?? CtMod;
 const osm = JSON.parse(fs.readFileSync(new URL('../data-src/osm.json', import.meta.url))).elements;
 let seed = 8; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const r1 = v => +v.toFixed(2);
 const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const [X0, Z1] = toXZ(BBOX[0], BBOX[1]), [X1, Z0] = toXZ(BBOX[2], BBOX[3]);
 const inside = (x, z, m = 0) => x > X0 + m && x < X1 - m && z > Z0 + m && z < Z1 - m;
@@ -39,10 +40,21 @@ const main = w => /trunk|primary|secondary|tertiary/.test(cls(w.tags));
 for (const r of ROUTES) { r.nodes = []; for (let i = 1; i < r.via.length; i++) { const s = dijkstra(near(...r.via[i - 1], main), near(...r.via[i], main)); r.nodes.push(...(i > 1 ? s.slice(1) : s)); } }
 const onRoute = new Set(ROUTES.flatMap(r => r.nodes.slice(1).map((n, i) => [r.nodes[i], n].sort().join())));
 
+// Köyler: her birinden rotaya en kısa gerçek yol (ayrım noktası, uzunluk)
+const rset = new Set(ROUTES.flatMap(r => r.nodes.map(String)));
+const places = osm.filter(e => e.type === 'node' && e.tags?.place && e.tags.name).map(e => ({ name: e.tags.name, kind: e.tags.place, lat: e.lat, lon: e.lon, p: toXZ(e.lat, e.lon) }));
+{
+  const D = {}, to = {}, Q = []; for (const n of rset) D[n] = 0, Q.push([0, n]);
+  while (Q.length) { let m = 0; for (let i = 1; i < Q.length; i++) if (Q[i][0] < Q[m][0]) m = i; const [x, u] = Q.splice(m, 1)[0]; if (x > D[u]) continue; for (const [v, l] of G[u]) if (x + l < (D[v] ?? 1e12)) { D[v] = x + l; to[v] = u; Q.push([x + l, String(v)]); } }
+  for (const q of places) { let d = 1e9; for (const n in D) { const t = hyp(P[n][0] - q.p[0], P[n][1] - q.p[1]); if (t < d) d = t, q.n = n; } q.off = d; q.len = D[q.n]; q.path = [q.n]; while (to[q.path.at(-1)]) q.path.push(String(to[q.path.at(-1)])); q.j = q.path.at(-1); }
+}
+const spurs = places.filter(q => VILLAGES.includes(q.name) && q.path.length > 1), onSpur = new Set(spurs.flatMap(q => q.path.slice(1).map((n, i) => [q.path[i], n].sort().join())));
+
 // Ana rotaya uzaklık (kaba ızgara)
 const RP = ROUTES.flatMap(r => r.nodes.flatMap((n, i) => { if (!i) return []; const a = P[r.nodes[i - 1]], b = P[n], k = Math.ceil(hyp(a[0] - b[0], a[1] - b[1]) / 40); return Array.from({ length: k }, (_, j) => [a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k]); }));
+const SP = spurs.flatMap(q => q.path.flatMap((n, i) => { if (!i) return [P[n]]; const a = P[q.path[i - 1]], b = P[n], k = Math.ceil(hyp(a[0] - b[0], a[1] - b[1]) / 40); return Array.from({ length: k }, (_, j) => [a[0] + (b[0] - a[0]) * (j + 1) / k, a[1] + (b[1] - a[1]) * (j + 1) / k]); }));
 const DG = 100, dgw = Math.ceil((X1 - X0) / DG) + 1, dgrid = new Float32Array(dgw * (Math.ceil((Z1 - Z0) / DG) + 1)).fill(-1);
-const DR = (x, z) => { const i = clamp(Math.round((x - X0) / DG), 0, dgw - 1), j = clamp(Math.round((z - Z0) / DG), 0, dgrid.length / dgw - 1), k = j * dgw + i; if (dgrid[k] < 0) { let d = 1e9; for (const q of RP) d = Math.min(d, hyp(q[0] - X0 - i * DG, q[1] - Z0 - j * DG)); dgrid[k] = d; } return dgrid[k]; };
+const DR = (x, z) => { const i = clamp(Math.round((x - X0) / DG), 0, dgw - 1), j = clamp(Math.round((z - Z0) / DG), 0, dgrid.length / dgw - 1), k = j * dgw + i; if (dgrid[k] < 0) { let d = 1e9; for (const q of RP) d = Math.min(d, hyp(q[0] - X0 - i * DG, q[1] - Z0 - j * DG)); for (const q of SP) d = Math.min(d, DETAIL - SPUR + hyp(q[0] - X0 - i * DG, q[1] - Z0 - j * DG)); dgrid[k] = d; } return dgrid[k]; };
 const tc = toXZ(...TOWN.center), inTownR = (x, z) => hyp(x - tc[0], z - tc[1]) < TOWN.r;
 
 // ---------- 1b. Dereler ----------
@@ -76,7 +88,7 @@ const E = {}; // kenar listesi
 for (const w of ways) for (let i = 1; i < w.nodes.length; i++) {
   const a = String(w.nodes[i - 1]), b = String(w.nodes[i]); if (a === b) continue;
   if (!inside(...P[a], 60) || !inside(...P[b], 60)) continue;
-  const dr = Math.max(DR(...P[a]), DR(...P[b])), minor = !main(w), rt = onRoute.has([a, b].sort().join());
+  const dr = Math.max(DR(...P[a]), DR(...P[b])), minor = !main(w), rt = onRoute.has([a, b].sort().join()) || onSpur.has([a, b].sort().join()) || DR(...P[a]) < DETAIL && spurs.some(q => hyp(P[a][0] - q.p[0], P[a][1] - q.p[1]) < 330);
   if (!rt && dr > (minor ? inTownR(...P[a]) ? 700 : 350 : DETAIL)) continue;
   const kind = w.tags.tunnel ? 'tunnel' : w.tags.bridge ? 'bridge' : 'road';
   const e = { a, b, kind, half: cls(w.tags) === 'primary' && (P[a][0] + P[b][0]) / 2 < VX ? 3.6 : HALF[cls(w.tags)], name: w.tags.name ?? '', cls: cls(w.tags), surface: /gravel|ground|unpaved|dirt|compacted/.test(w.tags.surface ?? '') ? 'gravel' : 'asphalt', done: false };
@@ -245,7 +257,7 @@ for (let t = 0; t < surf.length; t++) {
   const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, slope = hyp(nx, nz) / (Math.abs(ny) + 1e-9);
   let s;
   if (pip(roadPoly, x * S, z * S)) { nRoad++; if (slope > .3) steepRoad++; let m = null; for (const r of roadsNear(x, z, 12)) if (!m || r.raw < m.raw) m = r; s = m?.s.c.surface === 'gravel' ? 1 : 0; }
-  else if (pip(shPoly, x * S, z * S)) s = 1;
+  else if (pip(shPoly, x * S, z * S)) s = hyp(x - tc[0], z - tc[1]) < 620 ? 5 : 1;
   else {
     const rv = riverNear(x, z), k = cover(x, z), far = DR(x, z) > DETAIL + 150;
     if (rv && rv.d < 4) s = 7;
@@ -278,6 +290,7 @@ for (const e of osm) if (e.type === 'way' && e.tags?.building && e.geometry.leng
 const real = buildings.length;
 // OSM'de çizilmemiş evler: yalnızca gerçek yerleşim alanlarının içine, yola bakacak şekilde tamamlanır
 const taken = buildings.map(b => [b.p.reduce((a, q) => a + q[0], 0) / b.p.length, b.p.reduce((a, q) => a + q[1], 0) / b.p.length, 11]);
+const clash = (p, X, Z, r, gap) => buildings.some(q => Math.abs(q.p[0][0] - X) < 90 && Math.abs(q.p[0][1] - Z) < 90 && (pdist(q.p, X, Z) < r + gap || p.some(c => pdist(q.p, ...c) < gap) || q.p.some(c => pdist(p, ...c) < gap)));
 // Adı bilinen yerler: üstünde/yanında bina yoksa yola bakan bir bina konur (yeri gerçek, biçimi tahmin)
 const SIZE = { hastane: [34, 15, 5], okul: [26, 13, 3], resmi: [20, 13, 3], saglik: [16, 12, 2], itfaiye: [18, 12, 2], akaryakit: [12, 9, 1], otel: [16, 12, 5] };
 const pdist = (p, x, z) => { let d = 1e9; p.forEach((a, i) => { const b = p[(i + 1) % p.length], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); d = Math.min(d, hyp(x - a[0] - dx * t, z - a[1] - dz * t)); }); let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c ? 0 : d; };
@@ -314,16 +327,48 @@ console.log('tabela', signs.length, '/', PLACES.length);
 for (const c of chains) if (c.kind === 'road') for (let i = 1; i < c.n.length - 1; i++) for (const sd of [-1, 1]) {
   const a = nodes[c.n[i]], b = nodes[c.n[i + 1]], L = hyp(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
   for (const row of [0, 1]) {
-    const ctr = inTownR(a.x, a.z), core = hyp(a.x - tc[0], a.z - tc[1]) < 550; if (rnd() > (core ? .3 : ctr ? .1 : .09) * (row ? .5 : 1)) continue;
+    const ctr = inTownR(a.x, a.z), core = hyp(a.x - tc[0], a.z - tc[1]) < 550; if (rnd() > (core ? .85 : ctr ? .1 : .09) * (row ? .5 : 1)) continue;
     const w = core ? 11 + rnd() * 6 : ctr ? 9 + rnd() * 4 : 8 + rnd() * 3, d = core ? 10 + rnd() * 3 : 7.5 + rnd() * 2.5, off = c.half + (core ? 3 : 5) + d / 2 + (row ? d + 6 + rnd() * 6 : rnd() * 3);
     const x = a.x - uz * sd * off, z = a.z + ux * sd * off; if (!inside(x, z, 60) || !(pip(town, x, z) || cover(x, z) === 50)) continue;
-    const R = hyp(w, d) / 2; if (taken.some(t => hyp(t[0] - x, t[1] - z) < R + t[2] * .75)) continue; if (roadsNear(x, z, 30).some(t => t.raw < d / 2 + 1.4)) continue; const rv = riverNear(x, z); if (rv && rv.d < R + 3) continue;
-    const p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + ux * u * w / 2 - uz * v * d / 2, z + uz * u * w / 2 + ux * v * d / 2]), hs = p.map(q => height(...q)), lo = Math.min(...hs), top = Math.max(...hs); if (top - lo > 7) continue;
+    const R = hyp(w, d) / 2; if (!core && taken.some(t => hyp(t[0] - x, t[1] - z) < R + t[2] * .75)) continue; if (roadsNear(x, z, 30).some(t => t.raw < d / 2 + 1.4)) continue; const rv = riverNear(x, z); if (rv && rv.d < R + 3) continue;
+    const p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + ux * u * w / 2 - uz * v * d / 2, z + uz * u * w / 2 + ux * v * d / 2]), hs = p.map(q => height(...q)), lo = Math.min(...hs), top = Math.max(...hs); if (top - lo > 7 || core && clash(p, x, z, Math.min(w, d) / 2, row ? 2.5 : .35)) continue;
     if (p.some(q => roadsNear(...q, 12).some(t => t.raw < 1.2))) continue;
     const lv = core ? 3 + Math.floor(rnd() * 3) : 2; taken.push([x, z, R]);
     buildings.push({ p: p.map(q => q.map(v => +v.toFixed(1))), lo: +(lo - 1).toFixed(1), hi: +((top + lo) / 2 + lv * 3).toFixed(1), k: core ? 0 : ctr ? (rnd() < .5 ? 2 : 3) : rnd() < .7 ? 3 : 2, c: Math.floor(rnd() * 7), fill: 1 });
   }
 }
+// ---------- 7b. Köyler: yapılı alanlara (ESA) ve açık yamaçlara dağılmış ahşap evler, samanlıklar, bahçe çitleri ----------
+const fences = [], wood = [], villages = [];
+for (const q of places) {
+  if (!/village|neighbourhood/.test(q.kind) || DR(...q.p) > DETAIL - 60 || !inside(...q.p, 300)) continue;
+  const c = q.p; let built = 0; for (let x = -250; x <= 250; x += 10) for (let z = -250; z <= 250; z += 10) if (cover(c[0] + x, c[1] + z) === 50) built++;
+  const want = clamp(Math.round(built / 4), 34, 70); let n = 0;
+  if (q.kind === 'village' && !buildings.some(b => b.k === 1 && hyp(b.p[0][0] - c[0], b.p[0][1] - c[1]) < 450)) for (let k = 0; k < 500; k++) { // köy camisi: varlığı olası, yeri tahmin
+    const a = rnd() * 6.28, r = 8 + k * .45, x = c[0] + Math.cos(a) * r, z = c[1] + Math.sin(a) * r, nr = roadsNear(x, z, 40), d = nr.reduce((m, t) => Math.min(m, t.raw), 99); if (d < 9 || d > 24) continue;
+    const p = [[-5, -5], [5, -5], [5, 5], [-5, 5]].map(([u, v]) => [x + u, z + v]), hs = p.map(t => height(...t)), lo = Math.min(...hs), top = Math.max(...hs); if (top - lo > 3.5 || clash(p, x, z, 5, 5)) continue; const rv = riverNear(x, z); if (rv && rv.d < 12) continue;
+    buildings.push({ p: p.map(t => t.map(v => +v.toFixed(1))), lo: +(lo - 1).toFixed(1), hi: +((top + lo) / 2 + 5).toFixed(1), k: 1, c: 0, fill: 1 }); taken.push([x, z, 9]); break;
+  }
+  for (let k = 0; k < 6000 && n < want; k++) {
+    const a = rnd() * 6.28, r = 300 * Math.sqrt(rnd()) * (.35 + .65 * rnd()), x = c[0] + Math.cos(a) * r, z = c[1] + Math.sin(a) * r, cv = cover(x, z); if (DR(x, z) > DETAIL - 30 || rnd() > (cv === 50 ? 1 : cv === 30 || cv === 40 ? .3 : cv === 10 ? .04 : .15)) continue;
+    const gx = (dem(x + 12, z) - dem(x - 12, z)) / 24, gz = (dem(x, z + 12) - dem(x, z - 12)) / 24, g = hyp(gx, gz); if (g > .55) continue; const L = g || 1, ux = g ? -gz / L : 1, uz = g ? gx / L : 0; // uzun kenar eşyükseltiye paralel
+    const barn = rnd() < .22, w = barn ? 5 + rnd() * 1.5 : 8.5 + rnd() * 3, d = barn ? 4.4 + rnd() : 7.4 + rnd() * 1.6, R = hyp(w, d) / 2, rv = riverNear(x, z); if (rv && rv.d < R + 6 || roadsNear(x, z, 20).some(t => t.raw < R + 1.5) || taken.some(t => hyp(t[0] - x, t[1] - z) < R + t[2] + 3)) continue;
+    const at = (u, v) => [x + ux * u - uz * v, z + uz * u + ux * v], p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => at(u * w / 2, v * d / 2)), hs = p.map(t => height(...t)), lo = Math.min(...hs), top = Math.max(...hs); if (top - lo > 5) continue;
+    n++; taken.push([x, z, R]); buildings.push({ p: p.map(t => t.map(v => +v.toFixed(1))), lo: +(lo - 1).toFixed(1), hi: +(barn ? top + 2.6 : (top + lo) / 2 + 6).toFixed(1), k: 3, c: Math.floor(rnd() * 7), fill: 1 });
+    if (barn) continue;
+    if (rnd() < .6) { const [X, Z] = at(w / 2 + 1.1, (rnd() - .5) * d * .5); if (roadsNear(X, Z, 6).every(t => t.raw > 2)) wood.push([X, height(X, Z), Z, 1, Math.atan2(-ux, -uz)].map(r1)); }
+    if (rnd() < .5) { const gw = 9 + rnd() * 5, gd = 9 + rnd() * 5, cs = [at(-gw, -gd), at(gw, -gd), at(gw, gd), at(-gw, gd)]; cs.forEach((s, i) => { const e = cs[(i + 1) % 4], l = hyp(e[0] - s[0], e[1] - s[1]), m = Math.floor(l / 3), vx = (e[0] - s[0]) / l, vz = (e[1] - s[1]) / l; for (let j = 0; j < m; j++) { if (i === 0 && (j === m >> 1)) continue; const o = (j + .5) * l / m, X = s[0] + vx * o, Z = s[1] + vz * o; if (roadsNear(X, Z, 8).some(t => t.raw < 1.8) || taken.some(t => hyp(t[0] - X, t[1] - Z) < t[2] * .8)) continue; const h0 = height(X - vx * 1.5, Z - vz * 1.5), h1 = height(X + vx * 1.5, Z + vz * 1.5); if (Math.abs(h1 - h0) > 2.4) continue; fences.push([X, (h0 + h1) / 2, Z, 1, Math.atan2(-vz, vx), Math.atan2(h1 - h0, 3)].map(r1)); } }); }
+  }
+  villages.push({ name: q.name, at: [r1(c[0]), r1(height(...c)), r1(c[1])], houses: n }); console.log('köy', q.name, n, 'ev');
+}
+// Park etmiş arabalar (k: 9): merkez sokaklarında kaldırım kenarı
+let ncar = 0;
+for (const c of chains) if (c.kind === 'road') for (let i = 2; i < c.n.length - 3; i++) for (const sd of [-1, 1]) {
+  const a = nodes[c.n[i]], b = nodes[c.n[i + 1]]; const D = hyp(a.x - tc[0], a.z - tc[1]); if (D > 700 || rnd() > (D < 450 ? .13 : .05) || Math.abs(b.y - a.y) > .9) continue; const L = hyp(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / L, uz = (b.z - a.z) / L, o = c.half + 1.05, x = a.x - uz * sd * o, z = a.z + ux * sd * o;
+  const p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + ux * u * 2.05 - uz * v * .85, z + uz * u * 2.05 + ux * v * .85]); if (p.some(q => roadsNear(...q, 10).some(t => t.raw < .08)) || clash(p, x, z, .85, .25)) continue; const y = height(x, z), h0 = height(x - ux * 1.3, z - uz * 1.3), h1 = height(x + ux * 1.3, z + uz * 1.3); if (Math.abs(h1 - h0) > .7) continue;
+  ncar++; buildings.push({ p: p.map(q => q.map(v => +v.toFixed(2))), lo: +y.toFixed(2), hi: +(y + 1.4).toFixed(2), k: 9, c: Math.floor(rnd() * 8), ry: +(Math.atan2(ux, uz) + (sd > 0 ? 0 : Math.PI)).toFixed(3), rx: +Math.atan2((h1 - h0) * (sd > 0 ? 1 : -1), 2.6).toFixed(3) });
+}
+console.log('park etmiş araba', ncar, 'çit', fences.length);
+
 console.log('bina: gerçek', real, 'tamamlanan', buildings.length - real);
 
 // ---------- 8. Ağaçlar ----------
@@ -359,16 +404,29 @@ for (const [k, ts] of chunks) {
 }
 const treeOff = put(new Float32Array(trees));
 fs.writeFileSync(new URL('../public/data/terrain.bin', import.meta.url), Buffer.concat(bufs));
-const r1 = v => +v.toFixed(2);
 const roads = chains.map(c => ({ name: c.name, cls: c.cls, kind: c.kind, half: c.half, surface: c.surface, wall: c.wall || undefined, wild: c.wild || undefined, pts: c.n.map(i => [r1(nodes[i].x), r1(nodes[i].y), r1(nodes[i].z), ...(nodes[i].ex > .05 ? [r1(nodes[i].ex)] : [])]) }));
 const routes = ROUTES.map(r => {
   const o = r.seq.map(({ k, c }) => [r1(nodes[k].x), r1(nodes[k].y), r1(nodes[k].z), r1(c.half + (nodes[k].ex ?? 0)), c.surface]);
   let len = 0; for (let j = 1; j < o.length; j++) len += hyp(o[j][0] - o[j - 1][0], o[j][2] - o[j - 1][2]);
   console.log(r.name, (len / 1000).toFixed(2), 'km', o[0][1], '->', o.at(-1)[1], 'm'); return { id: r.id, name: r.name, length: Math.round(len), points: o };
 });
+// ---------- 10. Köy levhaları: ayrımda ok + ad + gerçek yol uzunluğu, köy girişinde ad ----------
+const roadSigns = [];
+{
+  const post = (seq, i, dir, kind, lines) => { i = clamp(i, 1, seq.length - 2); const a = nodes[seq[i].k], b = nodes[seq[i + dir].k], l = hyp(b.x - a.x, b.z - a.z) || 1; roadSigns.push({ kind, lines, at: [r1(a.x), r1(a.y), r1(a.z)], dir: [r1((b.x - a.x) / l), r1((b.z - a.z) / l)], half: r1(seq[i].c.half + (a.ex ?? 0)) }); };
+  const R = ROUTES[0].seq, byJ = {}; for (const q of places) if (!/^(Yukarı|Aşağı)$/.test(q.name) && /village|neighbourhood/.test(q.kind) && q.path.length > 2 && q.len > 250 && q.len < 9500 && q.off < 400) (byJ[q.j] ??= []).push(q);
+  const chainOf = q => { const o = []; for (let i = q.path.length - 1; i > 0; i--) { const c = chains.find(c => { const s = c.ids.indexOf(q.path[i]); return s >= 0 && (c.ids[s + 1] === q.path[i - 1] || c.ids[s - 1] === q.path[i - 1]); }); if (!c) break; if (o.at(-1)?.c === c) continue; const s = c.ids.indexOf(q.path[i]), fwd = c.ids[s + 1] === q.path[i - 1]; o.push({ c, fwd }); } return o.flatMap(({ c, fwd }) => (fwd ? c.n : [...c.n].reverse()).map(k => ({ k, c }))); };
+  for (const j in byJ) {
+    const i = R.reduce((m, s, k) => { const d = hyp(nodes[s.k].x - P[j][0], nodes[s.k].z - P[j][1]); return d < m[1] ? [k, d] : m; }, [0, 1e9])[0]; if (i < 12 || i > R.length - 12) continue;
+    const l = byJ[j].sort((a, b) => a.len - b.len); const ex = P[l[0].path[Math.max(0, l[0].path.length - 3)]], a = nodes[R[i - 3].k], b = nodes[R[i + 3].k], side = Math.sign((b.x - a.x) * (ex[1] - P[j][1]) - (b.z - a.z) * (ex[0] - P[j][0])) || 1; // + sağda
+    const pick = [...l.filter(q => q.kind === 'village'), ...l.filter(q => q.kind !== 'village')].slice(0, 4).sort((a, b) => a.len - b.len), lines = s => pick.map(q => ({ text: q.name, km: Math.max(1, Math.round(q.len / 1000)), arrow: s > 0 ? 'right' : 'left' }));
+    post(R, i - 7, 1, 'direction', lines(side)); post(R, i + 7, -1, 'direction', lines(-side)); console.log('ayrım', i, pick.map(q => q.name).join(', '), side > 0 ? 'sağ' : 'sol');
+  }
+  for (const v of villages) { const q = places.find(t => t.name === v.name && Math.abs(t.p[0] - v.at[0]) < 1); if (q.len < 250) { const i = R.reduce((m, s, k) => { const d = hyp(nodes[s.k].x - q.p[0], nodes[s.k].z - q.p[1]); return d < m[1] ? [k, d] : m; }, [0, 1e9])[0]; post(R, i - 32, 1, 'town', [v.name]); post(R, i + 32, -1, 'town', [v.name]); } else { const s = chainOf(q); if (s.length > 50) post(s, s.length - 42, 1, 'town', [v.name]); } }
+}
 const at = (lat, lon) => { const [x, z] = toXZ(lat, lon); return [r1(x), r1(height(x, z)), r1(z)]; };
 fs.writeFileSync(new URL('../public/data/map.json', import.meta.url), JSON.stringify({
-  attribution: '© OpenStreetMap contributors (ODbL) · Copernicus DEM GLO-30 © DLR/Airbus, ESA · ESA WorldCover 2021 (CC BY 4.0)', surfaces: SURF, bounds: [X0, Z0, X1, Z1].map(r1), chunks: head, trees: { off: treeOff, n: trees.length / 5 }, rivers: rivers.map(r => ({ name: r.name, half: r.w, pts: r.q.map(q => [r1(q.x), r1(q.y), r1(q.z)]) })), roads, routes, buildings, signs: signs.map(s => ({ n: s.n, k: s.k, s: s.s, w: r1(s.w), h: s.h, at: s.at.map(r1), ry: +s.ry.toFixed(3) })),
+  attribution: '© OpenStreetMap contributors (ODbL) · Copernicus DEM GLO-30 © DLR/Airbus, ESA · ESA WorldCover 2021 (CC BY 4.0)', surfaces: SURF, bounds: [X0, Z0, X1, Z1].map(r1), chunks: head, trees: { off: treeOff, n: trees.length / 5 }, rivers: rivers.map(r => ({ name: r.name, half: r.w, pts: r.q.map(q => [r1(q.x), r1(q.y), r1(q.z)]) })), roads, routes, buildings, villages, roadSigns, fences, wood, spurs: spurs.map(q => q.path.map(n => P[n].map(r1))), signs: signs.map(s => ({ n: s.n, k: s.k, s: s.s, w: r1(s.w), h: s.h, at: s.at.map(r1), ry: +s.ry.toFixed(3) })),
   landmarks: Object.fromEntries(Object.entries(LANDMARKS).filter(([, q]) => inside(...toXZ(...q), 20)).map(([k, q]) => [k, at(...q)]).map(([k, q]) => [k, k === 'castle' ? [q[0], r1(KALE.y), q[2]] : q])),
   places: osm.filter(e => e.type === 'node' && e.tags?.place && e.tags.name).map(e => ({ name: e.tags.name, kind: e.tags.place, at: at(e.lat, e.lon) })),
 }));

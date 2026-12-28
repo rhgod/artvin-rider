@@ -52,8 +52,14 @@ OSM'de çizilmemiş evler gerçek yerleşim alanlarının içine üretilmiştir 
 
 ## Karagöl ve Balık Gölü
 `config.mjs` içindeki `LAKES`. Her göle Şavşat'tan OSM'deki en kısa yol bağlanır: Karagöl 20,4 km (Veliköy üzerinden, 1625 m), Balık Gölü 25,6 km (Veliköy ve Pınarlı üzerinden, 2150 m). Yolun iki yanında 420 m ayrıntılı arazi vardır.
-- **Gerçek:** yolların güzergâhı, göl kıyısı (OSM), yükseklik, orman ve çayır yerleri, evlerin yeri, Pansyon Karagöl ve Dishora Yayla Evi'nin adı ve yeri.
+- **Gerçek:** yolların güzergâhı, göl kıyısı (OSM), yükseklik, orman ve çayır yerleri, evlerin yeri, Pansyon Karagöl adı ve yeri.
 - **Tahmin:** OSM'de yazmayan kaplamalar (Karagöl'ün son bölümü bozuk asfalt, Pınarlı'dan sonrası toprak; gezi yazılarına göre), göl derinliği, iskele, sandal ve kamelyaların yeri.
+
+## Şavşat Evi ve Seyir Tepesi
+D010'un Yavuzköy'deki dar kıvrımı elle ayrıntılandırıldı: yerler `tools/seyir.mjs`, biçimler `src/seyir.js` içindedir.
+- **Gerçek:** ana yolun biçimi (OSM), Şavşat Evi yolu, kıvrımın içindeki kestirme ve patika, otopark, kapı, tabela, yeşil köşk, taş duvar, jandarma noktası, bungalovlar, otobüs restoran ve ahşap seyir terasının varlığı ve yeri (birkaç metre şaşabilir).
+- **Tahmin:** yapıların tam ölçüsü ve renk tonu, arka yüzleri, duvarın yüksekliği, terasın yönü, kamelyalardaki masalar, ağaçların tek tek yeri.
+- `lot` etiketli yollar cep ve park yeridir; asfalt ana yol onların üstünde kalır. `k: 8` yapılar yalnız çarpışma içindir, modelleri `src/seyir.js` çizer.
 
 ## Kalanlar
 1. Göllerde yürüyüş yolu, giriş kulübesi, kahverengi yön levhaları; Pınarlı'da beton yol bölümü.

@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import { toXZ, toLL } from './geo.mjs';
 import { VILLAGE } from './config.mjs';
+import { PATHS } from './seyir.mjs';
 const f = new URL('../data-src/lanes.json', import.meta.url), hyp = Math.hypot;
 export function addLanes(osm) {
   if (!fs.existsSync(f)) return; const [cx, cz] = toXZ(...VILLAGE.center), raw = JSON.parse(fs.readFileSync(f)).map(l => l.map(p => toXZ(p[1], p[0]))).filter(l => l.every(p => hyp(p[0] - cx, p[1] - cz) < VILLAGE.r));
@@ -31,5 +32,10 @@ export function addLanes(osm) {
     if (B) put(B, q.length - 1); if (A) put(A, 0);
     osm.push({ type: 'way', id: id--, tags: { highway: 'residential', lane: 1 }, nodes, geometry }); added++; km += r.length * 8 / 1000;
   } if (next.length === left.length) break; left = next; }
+  for (const q of PATHS) { // elle yazılmış ara yollar
+    const nodes = q.p.map(() => id--), geometry = q.p.map(p => { const [lat, lon] = toLL(...p); return { lat, lon }; });
+    for (const [on, k] of [['a', 0], ['b', q.p.length - 1]]) if (q.join.includes(on)) { const e = join(q.p[k], 24); if (!e) throw new Error('bağlanamadı: ' + q.note); const [lat, lon] = toLL(...e.p); nodes[k] = e.n; geometry[k] = { lat, lon }; }
+    osm.push({ type: 'way', id: id--, tags: { ...q.tags, own: 1, lot: q.lot }, nodes, geometry });
+  }
   for (const w of osm) delete w.xy; console.log('köy içi yol', added, 'parça', km.toFixed(1), 'km; bağlanamayan', left.length);
 }

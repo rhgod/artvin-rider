@@ -31,7 +31,7 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
   spot('Şavşat merkez', 'İlçe merkezi', meta.landmarks.center, 0);
   if (meta.landmarks.castle) spot('Şavşat Kalesi', 'Tarihî yer', meta.landmarks.castle, 1);
   for (const v of meta.villages) spot(v.name, 'Köy', v.at, 1);
-  for (const v of meta.places) if (!/^(Yukarı|Aşağı)$/.test(v.name) && v.kind !== 'town') spot(v.name, v.kind === 'village' ? 'Köy' : v.kind === 'lake' ? 'Göl' : 'Mahalle', v.at, v.kind === 'lake' ? 0 : 2);
+  for (const v of meta.places) if (!/^(Yukarı|Aşağı)$/.test(v.name) && v.kind !== 'town') spot(v.name, v.kind === 'village' ? 'Köy' : v.kind === 'lake' ? 'Göl' : v.kind === 'viewpoint' ? 'Seyir yeri' : 'Mahalle', v.at, /lake|viewpoint/.test(v.kind) ? 0 : 2);
   for (const s of meta.signs) spot(s.n, KIND[s.k] ?? '', s.at, s.k === 'hastane' ? 2 : 3);
 
   // --- Navigasyon ---

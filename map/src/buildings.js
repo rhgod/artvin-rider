@@ -195,7 +195,7 @@ function addVillageHouse(walls, detail, roofs, r, b, rnd) {
       roofs.tri(a, c, e, t1);
     }
   }
-  const x = rnd(1), kind = x < 0.5 ? Math.floor(x * 6) : x < 0.72 ? 'shingle' : x < 0.84 ? 4 : x < 0.93 ? 3 : 5;
+  const x = rnd(1), kind = b.r ?? (x < 0.5 ? Math.floor(x * 6) : x < 0.72 ? 'shingle' : x < 0.84 ? 4 : x < 0.93 ? 3 : 5);
   const roofY = gableRoof(roofs, r, y1, 0.75, 0.34 + rnd(2) * 0.1, kind, rnd, t1);
   const u = U * (rnd(3) < 0.5 ? 0.45 : -0.45);
   chimney(roofs, r, u, -V * 0.25, roofY(u, V * 0.25), roofY(0, 0) + 0.6, stone);
@@ -313,7 +313,7 @@ export function buildTown(buildings) {
   }
   const inside = (p, x, z) => p.reduce((c, a, i) => { const b = p[(i + 1) % p.length]; return (a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0] ? !c : c; }, false);
   const blocked = ([x, , z], self) => (grid.get(key(x, z)) ?? []).some((o) => o !== self && o.hi > self.hi - STOREY && inside(o.p, x, z));
-  buildings.forEach((b, i) => { if (b.k !== 1) addBuilding(walls, detail, roofs, b, i, blocked); });
+  buildings.forEach((b, i) => { if (b.k !== 1 && b.k !== 8) addBuilding(walls, detail, roofs, b, i, blocked); });
   for (const [name, m] of Object.entries({ walls, detail, roofs })) {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     if (name === 'detail') Object.assign(mat, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });

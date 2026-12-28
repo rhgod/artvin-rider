@@ -8,6 +8,7 @@ import { buildTown } from './buildings.js';
 import * as LM from './landmarks.js';
 import { createShopSigns } from './shop-signs.js';
 import { addRoadside } from './roadside.js';
+import { addSeyir } from './seyir.js';
 
 const CH = 500, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -182,7 +183,7 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
   for (const r of meta.roads) {
     if (r.kind === 'bridge') { const lo = Math.min(...r.pts.map(p => hit(p[0], p[2])?.y ?? 0)); const b = LM.createBridge(r.pts, r.half, { pierBottom: lo - 3 }); b.name = 'köprü'; group.add(b); }
   }
-  const pace = { last: 0, sum: 0, n: 0 }, roadside = addRoadside({ meta, group, hit, scatter, lod });
+  const pace = { last: 0, sum: 0, n: 0 }, roadside = addRoadside({ meta, group, hit, scatter, lod }); addSeyir({ meta, group, hit, lod });
   const map = {
     roadside,
     group, meta, base, routes: meta.routes, roads: meta.roads, groundAt, heightAt, put, hit,
@@ -199,7 +200,10 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
     },
     quality: 1,
   };
-  decorate(map, L, scatter, (o, far) => lod.push({ m: o, near: 0, far, c: o.position })); return map;
+  decorate(map, L, scatter, (o, far) => lod.push({ m: o, near: 0, far, c: o.position }));
+  // Haritada hiçbir şey kımıldamaz: konumlar bir kez hesaplanır, her karede yeniden değil
+  group.updateMatrixWorld(true); group.updateMatrixWorld = () => {}; const add = group.add; group.add = (...o) => { add.apply(group, o); o.forEach(q => q.updateMatrixWorld(true)); return group; };
+  return map;
 }
 
 // Tabelalar ve köy yaşamı

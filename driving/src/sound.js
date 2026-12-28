@@ -95,15 +95,17 @@ export function createSound(settings) {
     },
     /** Radyo buraya bağlanır: { ctx, input } ya da ses henüz başlamadıysa null */
     get radio() { return bus && { ctx, input: bus.radio }; },
+    /** Ayak sesi gibi kısa sesler için */
+    get effects() { return bus && { ctx, input: bus.effects }; },
     setCar(id) { voice = id; engine?.port.postMessage({ voice, tone: CORE[tone] ? tone : 'kabin' }); samples?.setCar(id); },
-    /** Her karede. v: Vehicle, on: araç sürülüyor mu, inside: sürücü gözü */
-    update(dt, v, on, inside) {
+    /** Her karede. v: Vehicle, on: araç sürülüyor mu, inside: sürücü gözü, off: motor kapalı (arabadan inildi) */
+    update(dt, v, on, inside, off = false) {
       if (!ctx || !parts) return;
       const p = parts, abs = Math.abs(v.speed), kmh = abs * 3.6, load = on ? v.throttle : 0;
       const cut = v.shift > 0.05 ? 0.85 : 0;
       if (engine) { const q = engine.parameters; set(q.get('rpm'), v.rpm, 0.015); set(q.get('load'), load, 0.03); set(q.get('cut'), cut, 0.015); }
       else if (fallback) { const n = v.setup.car.engine.cylinders; for (const { o, k } of fallback.osc) set(o.frequency, (n * v.rpm * k) / 120, 0.04); set(fallback.f.frequency, 350 + load * 1200); }
-      const real = tone === 'kayit' && samples.ready, level = on ? (inside ? 0.8 : 0.9) : 0.35;
+      const real = tone === 'kayit' && samples.ready, level = off ? 0 : on ? (inside ? 0.8 : 0.9) : 0.35;
       samples.update(v.rpm, v.setup.car.engine.cylinders, load * (1 - cut), real);
       set(out.gain, real ? 0 : level, 0.1); set(out2.gain, real ? level : 0, 0.1); set(p.boom.gain, inside ? 4 : 0, 0.1); set(p.wet.gain, inside ? 0.08 : 0.3, 0.1); set(cabin.frequency, inside ? 2200 : 9000, 0.1);
 

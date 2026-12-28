@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>Karakter denemesi</title><style>body{margin:0;background:#b9d3d6}canvas{display:block}</style>
+<script type="module">
+// Karakteri tek başına gösterir: ?kiyafet=tisort&gozluk&hiz=2&yakin
+import * as THREE from 'three'; import { createPerson, OUTFITS } from '../src/foot/person.js';
+const q = new URLSearchParams(location.search), W = innerWidth, H = innerHeight, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(2); r.setSize(W, H); r.shadowMap.enabled = true; document.body.append(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color('#a9c8da'); s.add(new THREE.HemisphereLight('#e3f1f5', '#5b6b4a', 1.9)); const sun = new THREE.DirectionalLight('#ffe9c2', 2.6); sun.position.set(-3, 5, 4); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.02; s.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#86a868' })); floor.receiveShadow = true; s.add(floor);
+const near = q.has('yakin'), ids = q.has('hepsi') ? Object.keys(OUTFITS) : [q.get('kiyafet') ?? 'tisort'], views = q.has('hepsi') ? [0] : [0, 0.75, Math.PI / 2, Math.PI], gap = near ? 0.42 : 0.95, all = [];
+ids.forEach((id, i) => views.forEach((a, k) => { const p = createPerson(id, q.has('gozluk')); p.group.position.x = ((ids.length * views.length - 1) / 2 - (i * views.length + k)) * -gap; p.group.rotation.y = a; s.add(p.group); all.push(p); }));
+const c = new THREE.PerspectiveCamera(near ? 14 : 24, W / H, 0.1, 50); c.position.set(0, near ? 1.68 : 1.25, near ? 3.6 : 6); c.lookAt(0, near ? 1.62 : 0.9, 0);
+const speed = Number(q.get('hiz') ?? 0), state = { speed, grounded: !q.has('hava'), swimming: q.has('yuz') };
+all.forEach((p, k) => { for (let i = 0; i < 90 + (speed ? k * 7 : 0); i++) p.update(1 / 60, state); }); r.render(s, c); document.title = 'hazır';
+</script>

@@ -1,6 +1,6 @@
 // Oynanabilir haritalar. Gerçek harita ../map klasöründen gelir; klasör yoksa yalnızca test pisti görünür.
 import { adaptTrack } from './adapt.js';
-import { createTrack } from './track.js';
+import { createTrack, WATER_Y } from './track.js';
 
 const real = Object.values(import.meta.glob('../../map/src/map.js'))[0];
 // Harita ekranı ve uçuş modu: map/src/ui.js, varsa
@@ -12,7 +12,7 @@ export const MAPS = {
 };
 
 export async function loadMap(id) {
-  if (id !== 'savsat' || !real) return { id: 'test', ...MAPS.test, track: createTrack() };
+  if (id !== 'savsat' || !real) return { id: 'test', ...MAPS.test, track: createTrack(), waterLevel: WATER_Y };
   const { loadArtvinMap } = await real();
   const world = await loadArtvinMap({ base: './map/data/' });
   const track = adaptTrack(world.track(), world.meta, world.groundAt);

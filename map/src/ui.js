@@ -78,6 +78,9 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
   const arrow = (c, s) => { c.beginPath(); c.moveTo(0, -s); c.lineTo(s * .74, s * .8); c.lineTo(0, s * .42); c.lineTo(-s * .74, s * .8); c.closePath(); c.fillStyle = RED; c.strokeStyle = '#fff'; c.lineWidth = s * .24; c.lineJoin = 'round'; c.stroke(); c.fill(); };
   const pin = (c, x, y) => { c.beginPath(); c.arc(x, y - 17, 9, Math.PI * .85, Math.PI * .15); c.lineTo(x, y); c.closePath(); c.fillStyle = BLUE; c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke(); c.fill(); c.beginPath(); c.arc(x, y - 17, 3.4, 0, 7); c.fillStyle = '#fff'; c.fill(); };
 
+  // Yayayken arabanın bırakıldığı yer
+  const parkedAt = (c, x, y, s) => { c.beginPath(); c.arc(x, y, 9 * s, 0, 7); c.fillStyle = '#14261c'; c.strokeStyle = '#fff'; c.lineWidth = 2.5 * s; c.fill(); c.stroke(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(x - 6 * s, y + 3 * s); c.lineTo(x - 6 * s, y); c.lineTo(x - 3.6 * s, y - .6 * s); c.lineTo(x - 2 * s, y - 3.6 * s); c.lineTo(x + 2.4 * s, y - 3.6 * s); c.lineTo(x + 4 * s, y - .6 * s); c.lineTo(x + 6 * s, y); c.lineTo(x + 6 * s, y + 3 * s); c.fill(); };
+
   // --- Minimap: gidiş yönü yukarıda ---
   const mini = el('div', 'ar-mini'), turnBox = el('div', 'ar-turn'), small = el('canvas'), sc = small.getContext('2d'); turnBox.hidden = true; turnBox.setAttribute('role', 'status'); small.title = 'Haritayı aç (M)'; mini.append(turnBox, small); root.append(mini);
   let since = 1, zoom = .5;
@@ -94,6 +97,7 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
     for (const s of spots) if (s.rank < 2) { const [x, y] = put(s.x, s.z); if (Math.hypot(x - px / 2, y - px / 2) < px * .36) { sc.strokeStyle = '#fffdf4'; sc.lineWidth = 3.5 * r; sc.strokeText(s.name, x, y); sc.fillStyle = '#14261c'; sc.fillText(s.name, x, y); } }
     if (goal) { let [x, y] = put(goal.x, goal.z); const d = Math.hypot(x - px / 2, y - px / 2), m = px * .43; if (d > m) { x = px / 2 + (x - px / 2) * m / d; y = px / 2 + (y - px / 2) * m / d; sc.beginPath(); sc.arc(x, y, 6 * r, 0, 7); sc.fillStyle = BLUE; sc.strokeStyle = '#fff'; sc.lineWidth = 2.5 * r; sc.fill(); sc.stroke(); } else { sc.save(); sc.scale(r, r); pin(sc, x / r, y / r); sc.restore(); } }
     { const a = Math.PI + turn, nx = px / 2 - Math.sin(a) * px * .43, ny = px / 2 + Math.cos(a) * px * .43; sc.fillStyle = '#14261c'; sc.beginPath(); sc.arc(nx, ny, 8.5 * r, 0, 7); sc.fill(); sc.fillStyle = '#fff'; sc.textBaseline = 'middle'; sc.fillText('K', nx, ny + r * .5); sc.textBaseline = 'alphabetic'; }
+    if (car.parked) { let [x, y] = put(car.parked.x, car.parked.z); const d = Math.hypot(x - px / 2, y - px / 2), m = px * .42; if (d > m) { x = px / 2 + (x - px / 2) * m / d; y = px / 2 + (y - px / 2) * m / d; } parkedAt(sc, x, y, r); }
     sc.translate(cx, cy); arrow(sc, 10 * r);
   }
 
@@ -120,11 +124,11 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
   });
   function pick(s, move) { picked = s; if (move) { view.x = s.x; view.z = s.z; view.k = Math.max(view.k, .3); } dirty = true; card(); }
   function card() {
-    if (!open) return; info.replaceChildren(); const s = picked ?? goal; if (!s) { info.append(el('p', '', 'Listeden bir yer seç ya da haritaya dokun. Arabanın yeri:'), placeRow(() => map.toLatLon(car.x, car.z)).el); return; }
+    if (!open) return; info.replaceChildren(); const s = picked ?? goal; if (!s) { info.append(el('p', '', 'Listeden bir yer seç ya da haritaya dokun. Bulunduğun yer:'), placeRow(() => map.toLatLon(car.x, car.z)).el); return; }
     const mine = goal && s === goal, r = mine ? route : nav.route(nav.nearest(car.x, car.z).i, nav.nearest(s.x, s.z).i); info.append(el('h3', '', s.name), placeRow(() => map.toLatLon(s.x, s.z)).el);
     if (s.off > 250) info.append(el('p', '', `Yol ${far(s.off)} yakınına kadar gidiyor.`));
     if (r) {
-      info.append(el('p', '', `${far(r.length)}, yaklaşık ${Math.max(1, Math.round(r.seconds / 60))} dakika`)); const m = el('div', 'ar-mix'), parts = ORDER.slice().reverse().filter(k => r.mix[k] > r.length * .01); m.append(...parts.map(k => { const i = el('i'); i.style.cssText = `flex:${r.mix[k]};background:${k === 'broken' ? `repeating-linear-gradient(90deg,${STYLE.broken.c} 0 7px,${STYLE.broken.gap} 7px 11px)` : STYLE[k].c}`; return i; }));
+      info.append(el('p', '', `${far(r.length)}, ${car.parked ? 'yürüyerek ' : ''}yaklaşık ${Math.max(1, Math.round((car.parked ? r.length / 1.4 : r.seconds) / 60))} dakika`)); const m = el('div', 'ar-mix'), parts = ORDER.slice().reverse().filter(k => r.mix[k] > r.length * .01); m.append(...parts.map(k => { const i = el('i'); i.style.cssText = `flex:${r.mix[k]};background:${k === 'broken' ? `repeating-linear-gradient(90deg,${STYLE.broken.c} 0 7px,${STYLE.broken.gap} 7px 11px)` : STYLE[k].c}`; return i; }));
       info.append(m, el('p', '', parts.map(k => `${SURFACE_NAMES[k]} ${far(r.mix[k])}`).join(', ')));
     }
     const a = el('div', 'ar-acts'); a.append(mine ? btn('Navigasyonu bitir', cancel, 'go') : btn('Navigasyonu başlat', () => { navigate(s); toggle(false); }, 'go'));
@@ -144,6 +148,7 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
       c.lineWidth = 4; c.strokeText(s.name, x, y - 7); c.fillStyle = '#14261c'; c.fillText(s.name, x, y - 7);
     }
     const t = picked ?? goal; if (t) pin(c, ...put(t.x, t.z));
+    if (car.parked) parkedAt(c, ...put(car.parked.x, car.parked.z), 1.2);
     const [x, y] = put(car.x, car.z); c.save(); c.translate(x, y); c.rotate(Math.PI - car.yaw); arrow(c, 12); c.restore();
     const unit = [50, 100, 200, 500, 1000, 2000].find(u => u * k > 60) ?? 5000; c.fillStyle = c.strokeStyle = '#14261c'; c.lineWidth = 2; c.beginPath(); c.moveTo(16, H - 22); c.lineTo(16, H - 16); c.lineTo(16 + unit * k, H - 16); c.lineTo(16 + unit * k, H - 22); c.stroke(); c.font = '13px "Trebuchet MS", sans-serif'; c.textAlign = 'left'; c.fillText(unit < 1000 ? unit + ' m' : unit / 1000 + ' km', 20, H - 22);
   }

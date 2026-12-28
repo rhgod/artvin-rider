@@ -99,6 +99,8 @@ export function createSavsatCastle() {
   for (const [f, y] of [[.86, 0], [.62, .25], [.38, .7], [.16, .6]]) rings.push(Array.from({ length: N }, (_, i) => { const a = i / N * Math.PI * 2, r = reach(a) * f - (f > .8 ? 1 : 0); return V(Math.cos(a) * r, y + (b.rnd() - .5) * .35, Math.sin(a) * r); }));
   const nrm = V(0, 0, 0), e = V(0, 0, 0);
   b.loft(rings, (i, j) => { if (j >= 8) return b.tint('#a2977f', .035); if (j === 7) return b.pick(DRY); const k = (i + 1) % N; nrm.subVectors(rings[j + 1][i], rings[j][i]); e.subVectors(rings[j][k], rings[j][i]); nrm.cross(e).normalize(); return b.pick(nrm.y > .7 && b.rnd() < .8 ? DRY : ROCK, .07); });
+  // Below the skirt the rock runs back in and down into the hillside, so the low west side is closed underneath.
+  b.loft([rings[0].map(v => V(v.x * .7, -46, v.z * .7)), rings[0]], (i) => ROCK[i % ROCK.length], { top: false });
   // Loose outcrops under the walls and the tower.
   for (const [x, y, z, r] of [[-39, -3, 11, 3.6], [-35, -5, 14, 2.8], [-42.5, -4, 5, 3.6], [-1, -8, 21, 3], [7, -9, 24.5, 3.6], [13, -8, 24, 3], [21, -7, 21.5, 3.4], [29, -8, 19, 3.2], [36, -7, 13, 3.4], [41, -5, 3, 3]]) { // broken blocks, each vertex moved on its own
     const tw = b.rnd() * 6, lx = (b.rnd() - .5) * r * .7, lz = (b.rnd() - .5) * r * .7, rg = [[-1.3, 1.15], [-.2, 1], [.45, .8], [.9, .32]].map(([h, q], j) => Array.from({ length: 6 }, (_, i) => { const a = tw + i / 6 * Math.PI * 2, m = r * q * (.62 + b.rnd() * .62); return V(x + Math.cos(a) * m * 1.25 + lx * h, y + h * r + (j ? (b.rnd() - .5) * r * .4 : 0), z + Math.sin(a) * m * .85 + lz * h); })); b.loft(rg, () => b.pick(ROCK, .08));
@@ -108,7 +110,22 @@ export function createSavsatCastle() {
   ruin(b, [[-31.5, 8, 3.4, -5], [-27, 9.5, 3, -6], [-20, 12, 4.4, -8]]);
   ruin(b, [[-10, 13, 3.2, -9], [3.5, 14.5, 3.4, -8]], { jag: .35, pale: .3 });
   ruin(b, [[14.5, 9, 14, -1], [14.7, 15.2, 17.2, -6], [21, 15.6, 17.6, -6.5], [27, 13.5, 15.4, -6.5], [32.5, 9.5, 13.2, -6], [36.3, 4, 12, -5.5], [37.8, -3, 12.8, -4]], { th: 2, batter: .06 });
-  ruin(b, [[37.8, -4, 14.5, -4], [37, -13, 13.2, -3], [32, -16.5, 11, -3]], { th: 2.1, jag: 1.6 });
+  const mark = b.p.length; ruin(b, [[37.8, -4, 14.5, -4], [37, -13, 13.2, -3], [32, -16.5, 11, -3]], { th: 2.1, jag: 1.6 });
+  { // Doorway for walkers: the same wall again, starting further back, with stones bridging the gap. Its own random row keeps the rest of the castle as it was.
+    const rnd = b.rnd; b.p.length = b.c.length = mark; b.rnd = mulberry(5);
+    ruin(b, [[37.75, -4.9, 14.5, -4], [37, -13, 13.2, -3], [32, -16.5, 11, -3]], { th: 2.1, jag: 1.6 });
+    for (let y = 3.3, i = 0; y < 12.4; y += .95, i++) b.box(37.8, y, -3.95, 2 - i * .02, .98, 2.3, b.pick(WEATHER));
+    // Timber ramp with cross battens, from the east shoulder of the hill up to the doorway.
+    const X = i => 39.2 + i * .42, Y = i => -.1 - i * .3, n = 31;
+    b.box(38.1, -.12, -3.95, 2.6, .2, 2, '#8a6b4a');
+    for (let i = 0; i < n; i++) { b.box(X(i), Y(i), -3.95, .42, .14, 2, b.pick(['#8a6b4a', '#947452', '#806343'], .05), 0, -.3 / .42); if (i % 2) b.box(X(i), Y(i) + .08, -3.95, .07, .05, 1.8, '#6b5036', 0, -.3 / .42); }
+    for (const s of [-1, 1]) {
+      const z = -3.95 + s * 1.02, rail = (h, w, c) => { const p = i => [V(X(i), Y(i) + h - w, z - .05), V(X(i), Y(i) + h - w, z + .05), V(X(i), Y(i) + h + w, z + .05), V(X(i), Y(i) + h + w, z - .05)], [q, r] = [p(0), p(n - 1)]; for (let k = 0; k < 4; k++) b.quad(q[k], q[(k + 1) % 4], r[(k + 1) % 4], r[k], c); };
+      rail(-.12, .14, '#6b5036'); rail(.95, .05, '#7a5c3e');
+      for (let i = 0; i < n; i += 5) b.box(X(i), Y(i) - .9, z, .13, 3.7, .13, '#6b5036');
+    }
+    b.rnd = rnd;
+  }
   ruin(b, [[32, -16.5, 5, -3], [22, -19.5, 2.4, -3], [10, -22, 2, -3], [-7, -22, 1.8, -3], [-20, -17, 1.6, -3], [-30.5, -8.5, 2.4, -3], [-36, 0, 3, -3]], { th: 1.5, step: 2.8, row: 2.6 });
   // Half-round bastion, highest at the west and broken down to the east.
   const arc = Array.from({ length: 9 }, (_, i) => { const a = Math.PI * (1.04 - i * 1.08 / 8); return [-14.8 + Math.cos(a) * 5.1, 13.5 + Math.sin(a) * 6, [8.8, 10.4, 10.2, 9.2, 10.2, 8.2, 6.6, 5, 4][i], -11]; });

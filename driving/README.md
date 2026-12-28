@@ -24,6 +24,19 @@ Oyunda **T** tuşuna bas, değerleri oynat, "Ayarları kopyala" de. Beğenilen d
 | `src/track.js` | Test pisti geometrisi |
 | `src/scene.js` | Görünüm: arazi, ağaçlar, araç modeli |
 
+## Arabadan inmek
+
+Araba durunca **E** (telefonda "Arabadan in") ile inilir, yanındayken yine **E** ile binilir. **WASD** yürütür, **Shift** koşturur, **Boşluk** zıplatır, **C** kamerayı yaklaştırıp uzaklaştırır, **R** arabanın yanına döndürür. Haritada araba ayrı bir işaretle görünür.
+
+| Dosya | Görevi |
+| --- | --- |
+| `src/foot/walker.js` | Yaya fiziği: inme yeri, yürüme, zıplama, yüzme, düşme (ekransız çalışır) |
+| `src/foot/person.js` | Karakterin görünüşü, kıyafetleri ve hareketleri; hepsi kodla çizilir |
+| `src/foot/scenery.js` | Yalnız yayanın dokunduğu yapılar: kale, iskele, seyir terası, duvarlar |
+| `src/foot/on-foot.js` | Tuşlar, telefon düğmeleri, kamera, ayak sesi |
+
+Karaktere yakından bakmak için `npm run dev` açıkken `/dev/kisi.html` (`?yakin`, `?kiyafet=takim`, `?gozluk`, `?hepsi`).
+
 ## Gerçek haritayı bağlamak
 
 `Simulation` ve `createScene`, `createTrack()` ile aynı yapıda bir nesne bekler. Metre, +Y yukarı.

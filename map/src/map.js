@@ -186,7 +186,7 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
   const pace = { last: 0, sum: 0, n: 0 }, roadside = addRoadside({ meta, group, hit, scatter, lod }); addSeyir({ meta, group, hit, lod });
   const map = {
     roadside,
-    group, meta, base, routes: meta.routes, roads: meta.roads, groundAt, heightAt, put, hit,
+    group, meta, bin, base, routes: meta.routes, roads: meta.roads, groundAt, heightAt, put, hit,
     toLatLon, fromLatLon,
     colliders: data.colliders, track: id => createTrack(data, id),
     /** Rota başlangıcı: konum + bakış açısı (rotation.y, ileri = +Z). */

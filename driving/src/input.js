@@ -3,7 +3,7 @@ const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'hand',
 };
-const ACTIONS = { KeyR: 'reset', KeyC: 'camera', KeyT: 'tune', KeyN: 'mute', KeyM: 'map', KeyK: 'screen', KeyF: 'fly', KeyV: 'garage', ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`Digit${n}`, `style${n}`])) };
+const ACTIONS = { KeyR: 'reset', KeyC: 'camera', KeyT: 'tune', KeyN: 'mute', KeyM: 'map', KeyK: 'screen', KeyF: 'fly', KeyV: 'garage', KeyE: 'foot', ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`Digit${n}`, `style${n}`])) };
 
 export function createInput(onAction) {
   const held = new Set();
@@ -43,6 +43,7 @@ export function createInput(onAction) {
       const now = pad.buttons.map((b) => b.pressed);
       if (now[3] && !padButtons[3]) onAction('reset');
       if (now[2] && !padButtons[2]) onAction('camera');
+      if (now[1] && !padButtons[1]) onAction('foot');
       padButtons = now;
     }
     return out;

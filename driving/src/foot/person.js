@@ -2,7 +2,7 @@
 // Eksenler araçlarla aynı: +Z ileri, +X sol, y = 0 ayak tabanı. Boy 1,78 m.
 import * as THREE from 'three';
 
-const SKIN = '#d6a07f', SKIN2 = '#c88f70', EAR = '#cf8a6e', HAIR = '#211a16', HAIR2 = '#2c231d', BROW = '#1e1714', BEARD = '#6a4c3b', BEARD2 = '#5d4233', BEARD3 = '#4e3a2f', LIP = '#b9695c', WHITE = '#f4f2ea', BLACK = '#1c1d20';
+const SKIN = '#d6a07f', SKIN2 = '#c88f70', EAR = '#cf8a6e', HAIR = '#211a16', HAIR2 = '#2c231d', THIN = '#4d382d', THIN2 = '#5f4536', BROW = '#1e1714', BEARD = '#6a4c3b', BEARD2 = '#5d4233', BEARD3 = '#4e3a2f', LIP = '#b9695c', WHITE = '#f4f2ea', BLACK = '#1c1d20';
 
 /** Kıyafetler. Yeni bir tane eklemek için buraya satır eklemek yeter. */
 export const OUTFITS = {
@@ -57,8 +57,8 @@ const HEAD = [[0, 0.04, 0.082, -0.005], [0.018, 0.058, 0.098, 0.03], [0.045, 0.0
 const dense = (list, step) => { const o = []; for (let i = 0; i < list.length - 1; i++) { const a = list[i], b = list[i + 1], m = Math.max(1, Math.round((b[0] - a[0]) / step)); for (let k = 0; k < m; k++) o.push(a.map((v, q) => v + ((b[q] - v) * k) / m)); } o.push(list.at(-1)); return o; };
 const faceZ = (x, y) => { const s = HEAD.findIndex((h) => h[0] >= y), a = HEAD[Math.max(0, s - 1)], b = HEAD[s], t = (y - a[0]) / (b[0] - a[0] || 1), w = a[1] + (b[1] - a[1]) * t, f = a[2] + (b[2] - a[2]) * t; return f * Math.max(0, 1 - (Math.abs(x) / w) ** 2.3) ** (1 / 2.3); };
 const DEG = Math.PI / 180;
-/** Saç çizgisi: alın yüksek, şakaklar açık, yanlarda kulağın üstüne, arkada enseye iner. */
-const hairline = (a) => { const d = Math.abs(a) / DEG; return d < 40 ? 0.25 + 0.021 * smooth(8, 34, d) : d < 74 ? 0.271 - 0.091 * smooth(40, 74, d) : d < 104 ? 0.18 - 0.055 * smooth(72, 90, d) : 0.125 - 0.085 * smooth(104, 135, d); };
+/** Saç çizgisi: alın yüksek, şakaklar geriye açılmış, ortada dar bir dil kalır; yanlarda kulağın üstüne, arkada enseye iner. */
+const hairline = (a) => { const d = Math.abs(a) / DEG; return d < 48 ? 0.268 + 0.0165 * smooth(6, 30, d) : d < 74 ? 0.2845 - 0.1045 * smooth(48, 74, d) : d < 104 ? 0.18 - 0.055 * smooth(72, 90, d) : 0.125 - 0.085 * smooth(104, 135, d); };
 /** Sakalın üst sınırı: ağız çevresinden favoriye yükselir. */
 const beardline = (a) => { const d = Math.abs(a) / DEG; return 0.064 + 0.024 * smooth(24, 52, d) + 0.08 * smooth(62, 84, d); };
 
@@ -69,14 +69,15 @@ function head(outfit, glasses) {
   m.loft(rows, (a, y, i) => { const d = Math.abs(a) / DEG; return d > 98 ? null : y < 0.042 || (d < 26 && y < 0.06) ? BEARD3 : noise(i, Math.round(y * 90)) > 0.5 ? BEARD : BEARD2; }, { n, hi: beardline, caps: false, puff: () => [0.0022, 0] });
   // Saç: başın üstünde, sınırda incelip tepede hacimlenen dalgalı kabuk
   const edge = (a, y) => Math.max(0, y - hairline(a) + 0.002);
-  m.loft(rows, (a, y, i, k) => (noise(i, k) > 0.45 ? HAIR : HAIR2), { n, lo: hairline, puff: (a, y, i, k) => {
+  m.loft(rows, (a, y, i, k) => { const bare = smooth(0.255, 0.288, y) * (Math.abs(a) < 2 ? 1 : 0.55); return noise(i, k + 40) < bare * 0.75 ? (noise(k, i) > 0.5 ? THIN : THIN2) : noise(i, k) > 0.45 ? HAIR : HAIR2; }, { n, lo: hairline, puff: (a, y, i, k) => {
     const e = edge(a, y), wave = y > 0.235 ? noise(i >> 1, k) - 0.5 : 0;
-    return [Math.min(0.0085 + 0.006 * smooth(0.19, 0.235, y), 0.0015 + e * 0.8) + wave * 0.006, Math.min(0.028 * smooth(0.225, 0.285, y), e) + wave * 0.008];
+    return [Math.min(0.0085 + 0.006 * smooth(0.19, 0.235, y), 0.0015 + e * 0.8) + wave * 0.006, Math.min(0.011 * smooth(0.225, 0.285, y), e) + wave * 0.008];
   } });
-  // Öne ve yana savrulan perçemler
-  for (const [x, y, z, r, tilt] of [[0.026, 0.301, 0.054, 0.029, 0.45], [-0.01, 0.307, 0.06, 0.032, 0.15], [-0.042, 0.299, 0.034, 0.026, -0.45], [0.054, 0.293, 0.02, 0.024, 0.6], [0.012, 0.320, 0.026, 0.033, 0.1], [-0.026, 0.316, 0.006, 0.031, -0.3], [0.034, 0.312, -0.014, 0.030, 0.35], [-0.002, 0.315, -0.04, 0.032, 0], [-0.05, 0.297, -0.03, 0.024, -0.5]]) {
-    const g = new THREE.IcosahedronGeometry(r, 0).scale(1.15, 0.62, 1.2).rotateZ(-tilt).rotateX(-0.35).translate(x, y, z), q = g.attributes.position;
-    for (let i = 0; i < q.count; i += 3) m.tri(noise(i, x * 999) > 0.5 ? HAIR : HAIR2, ...[0, 1, 2].map((k) => [q.getX(i + k), q.getY(i + k), q.getZ(i + k)]));
+  // Tepede seyrek, dalgalı tutamlar: aralarından saç derisi görünür. [x, y, z, boy, yön, kabarıklık]
+  for (const [x, y, z, l, turn, lift] of [[0.004, 0.297, 0.052, 0.05, 0.5, 0.017], [-0.02, 0.299, 0.04, 0.052, -0.35, 0.02], [0.028, 0.298, 0.034, 0.05, 0.9, 0.018], [0.002, 0.303, 0.022, 0.056, 0.2, 0.023], [-0.038, 0.294, 0.014, 0.048, -0.9, 0.017], [0.044, 0.291, 0.006, 0.046, 1.2, 0.016], [-0.014, 0.303, -0.006, 0.054, -0.5, 0.02], [0.022, 0.301, -0.016, 0.052, 0.7, 0.018], [-0.036, 0.293, -0.03, 0.046, -1.1, 0.014], [0.004, 0.299, -0.042, 0.05, 0.1, 0.014], [0.036, 0.291, -0.044, 0.044, 1, 0.012]]) {
+    const c = Math.cos(turn), n = Math.sin(turn), at = (u, v, h) => [x + (u * n + v * c) * l, y + h, z + (u * c - v * n) * l]; // u: tutam boyunca, v: enine
+    const A = at(-0.7, 0, -0.008), L = at(-0.05, 0.3, -0.004), R = at(-0.05, -0.3, -0.004), T = at(0, 0, lift * 1.4), B = at(0.55, 0.12, lift * 1.15), E = at(0.85, -0.1, lift * 0.35);
+    for (const [q, t] of [[HAIR, [A, L, T]], [HAIR2, [A, T, R]], [HAIR2, [T, L, B]], [HAIR, [T, B, R]], [HAIR, [L, E, B]], [HAIR2, [B, E, R]], [HAIR, [L, R, E]]]) m.tri(q, ...t);
   }
   for (const s of [1, -1]) {
     // Kulak: hafif kepçe

@@ -36,6 +36,21 @@ export function at(setup, kmh, surface) {
   return p;
 }
 
+/** Hızla girip direksiyonu sonuna basınca burnun 90° dönmesi için gidilen yol (m). throttle: 0 gazsız, 1 tam gaz. */
+export function turn90(setup, kmh, throttle) {
+  const p = at(setup, kmh), { v } = p;
+  let prev = yawOf(v), turned = 0, dist = 0;
+  p.go(12, { steer: 1, throttle }, () => { const y = yawOf(v); turned += Math.abs(Math.atan2(Math.sin(y - prev), Math.cos(y - prev))); prev = y; dist += Math.abs(v.speed) * DT; return turned < Math.PI / 2; });
+  return turned < Math.PI / 2 ? Infinity : dist;
+}
+/** Yokuş aşağı, ayak gazda ve frende değilken 60 km/s'ten 10 sn sonraki hız (km/s). */
+export function descent(setup, grade = -0.12, kmh = 60) {
+  const p = pad(setup, 'asphalt', grade), { v } = p, u = kmh / 3.6, a = Math.atan(grade);
+  v.body.setLinvel({ x: 0, y: u * Math.sin(a), z: u * Math.cos(a) }, true); for (const w of v.wheels) w.omega = u / setup.car.wheelRadius;
+  v.gear = 4; p.go(10, {});
+  return v.speed * 3.6;
+}
+
 export function measure(car, style, load = []) {
   const setup = makeSetup({ car, style, load }), o = {};
   let { v, go } = pad(setup);
@@ -70,8 +85,8 @@ if (process.argv[1].endsWith('bench.mjs')) {
   const cars = process.argv[2] && process.argv[2] !== '-' ? [process.argv[2]] : Object.keys(CARS), styles = process.argv[3] ? [process.argv[3]] : Object.keys(STYLES);
   const rows = {};
   for (const c of cars) for (const s of styles) {
-    const m = measure(c, s), n = (x, d = 2) => +x.toFixed(d);
-    rows[`${c} ${s}`] = { t100: n(m.t100, 1), top: n(m.top, 0), sh: m.shifts, stop: n(m.stop, 1), latG: n(m.latG), grv: n(m.latGravel), dirt: n(m.latDirt), roll: n(m.rollGrad, 1), rise: n(m.rise), over: n(m.over), beta: n(m.skidBeta, 0), tap: n(m.tapBeta, 0), slal: n(m.slalomBeta, 0), up: n(Math.min(m.slalomUp, m.tapUp)), drB: n(m.driftBeta, 0), drT: n(m.driftTime, 1), climb: Object.values(m.climb).map((q) => Math.round(q * 100)).join('/'), shake: n(m.shake), ride: n(m.ride) };
+    const m = measure(c, s), t = makeSetup({ car: c, style: s }), n = (x, d = 2) => +x.toFixed(d);
+    rows[`${c} ${s}`] = { t100: n(m.t100, 1), top: n(m.top, 0), sh: m.shifts, stop: n(m.stop, 1), latG: n(m.latG), grv: n(m.latGravel), dirt: n(m.latDirt), roll: n(m.rollGrad, 1), rise: n(m.rise), over: n(m.over), beta: n(m.skidBeta, 0), tap: n(m.tapBeta, 0), slal: n(m.slalomBeta, 0), up: n(Math.min(m.slalomUp, m.tapUp)), drB: n(m.driftBeta, 0), drT: n(m.driftTime, 1), climb: Object.values(m.climb).map((q) => Math.round(q * 100)).join('/'), shake: n(m.shake), ride: n(m.ride), d90: `${n(turn90(t, 60, 0), 0)}/${n(turn90(t, 60, 1), 0)}`, inis: n(descent(t), 0) };
   }
   console.table(rows);
 }

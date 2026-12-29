@@ -6,10 +6,10 @@ const BASE = {
   driveRear: -1, // -1 = aracın kendi çekişi, 0..1 = torkun arkaya giden payı
   // Tutuş
   grip: 1, gripRear: 1, slide: 1, peak: 1, loadSense: 0.12, handbrakeGrip: 0.55,
-  // Direksiyon
-  steerOver: 1, steerSpeed: 3, steerReturn: 5, steerExpo: 0,
-  // Yardımcılar (0 kapalı, 1 tam)
-  counter: 0.2, esp: 0.3, tc: 0.4, abs: 1, driftAngle: 0, airControl: 0.4, downforce: 0,
+  // Direksiyon. steerLoad: virajda yüklüyken tuşun yavaşlama payı
+  steerOver: 1, steerSpeed: 3, steerReturn: 5, steerExpo: 0, steerLoad: 0.25,
+  // Yardımcılar (0 kapalı, 1 tam). cornerCut: virajda önden kaçınca gazı kısma
+  counter: 0.2, esp: 0.3, tc: 0.4, abs: 1, cornerCut: 1, driftAngle: 0, airControl: 0.4, downforce: 0,
   // Gövde
   roll: 1, stiff: 1, damp: 1, arb: 1, rough: 1, gravity: 9.81,
 };
@@ -31,12 +31,12 @@ export const STYLES = {
   yanlama: {
     ...BASE, name: 'Yanlama', hint: 'Bütün araçlar arkadan iter; arkası kolayca kopar ve kopuk kalır. Virajlara yan gir.',
     power: 1.9, brake: 1.2, driveRear: 0.85, grip: 1.3, gripRear: 0.9, slide: 1.12, peak: 1.25, handbrakeGrip: 0.35,
-    counter: 0.85, esp: 0, tc: 0, driftAngle: 26, steerOver: 1.6, steerSpeed: 5, steerReturn: 7, roll: 0.5, stiff: 1.2, damp: 1.2, rough: 0.7, airControl: 1.2, gravity: 11.5,
+    counter: 0.85, esp: 0, tc: 0, cornerCut: 0, steerLoad: 0, driftAngle: 26, steerOver: 1.6, steerSpeed: 5, steerReturn: 7, roll: 0.5, stiff: 1.2, damp: 1.2, rough: 0.7, airControl: 1.2, gravity: 11.5,
   },
   ralli: {
     ...BASE, name: 'Ralli', hint: 'Uzun süspansiyon, gevşek arka. Gazı kesince burnu içeri döner; çakılda parlar.',
     power: 1.5, brake: 1.15, grip: 1.05, gripRear: 0.95, slide: 1.1, peak: 1.3, engineBrake: 2.2, handbrakeGrip: 0.4,
-    counter: 0.45, esp: 0.25, tc: 0.5, driftAngle: 32, steerOver: 1.45, steerSpeed: 4.2, steerReturn: 6, roll: 0.7, stiff: 1.25, damp: 1.5, arb: 0.7, airControl: 0.6,
+    counter: 0.45, esp: 0.25, tc: 0.5, cornerCut: 0, steerLoad: 0, driftAngle: 32, steerOver: 1.45, steerSpeed: 4.2, steerReturn: 6, roll: 0.7, stiff: 1.25, damp: 1.5, arb: 0.7, airControl: 0.6,
   },
   agir: {
     ...BASE, name: 'Ağır yolculuk', hint: 'Yaylanan, yatan, ağırdan alan bir araç. Yolu ve manzarayı hissetmek için.',

@@ -12,7 +12,9 @@ Adrese `?auto` eklenirse araç yolu kendi sürer.
 
 ## Sürüş hissini değiştirmek
 
-Oyunda **T** tuşuna bas, değerleri oynat, "Ayarları kopyala" de. Beğenilen değerler [src/config.js](src/config.js) içine yazılır.
+Oyunda **T** tuşuna bas, değerleri oynat, "Ayarları kopyala" de. Beğenilen değerler [src/styles.js](src/styles.js) içine yazılır.
+
+Fizikte iki sürüş yardımı var, ikisi de fren yapmaz: virajda önden kaçınca gaz kısılır (`cornerCut`; Yanlama ve Ralli'de kapalı), yokuş aşağı gaz bırakılınca vites küçülüp motor freni hızı tutar. `node tools/bench.mjs` 90° dönüş yolunu (`d90`, gazsız/tam gaz) ve iniş hızını (`inis`) da ölçer.
 
 ## Arayüz
 

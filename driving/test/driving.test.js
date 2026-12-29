@@ -5,7 +5,7 @@ import { CARS } from '../src/cars.js';
 import { makeSetup, seat } from '../src/config.js';
 import { STYLES } from '../src/styles.js';
 import { drive, PACE } from '../tools/drives.mjs';
-import { pad } from '../tools/bench.mjs';
+import { descent, pad, turn90 } from '../tools/bench.mjs';
 import { soundScore } from '../tools/sound-check.mjs';
 import { createTrack } from '../src/track.js';
 import { DT, Simulation } from '../src/simulation.js';
@@ -53,6 +53,21 @@ for (const car of Object.keys(CARS)) for (const style of Object.keys(STYLES)) {
     world.free();
   });
 }
+
+test('virajda gaz basılı kalınca araç fazla açılmaz', () => {
+  for (const car of Object.keys(CARS)) {
+    const setup = makeSetup({ car, style: 'gercekci' }), on = turn90(setup, 60, 1), off = turn90({ ...setup, cornerCut: 0 }, 60, 1);
+    console.log(car, '90° yol, tam gaz', on.toFixed(0), 'yardımsız', off.toFixed(0));
+    assert.ok(on < off * 0.85, `${car} ${on} ${off}`); assert.ok(on < 60);
+  }
+});
+
+test('yokuş aşağı ayak çekiliyken motor freni hızı tutar', () => {
+  for (const car of Object.keys(CARS)) {
+    const v = descent(makeSetup({ car, style: 'gercekci' }));
+    assert.ok(v < 64 && v > 50, `${car} ${v.toFixed(0)} km/s`);
+  }
+});
 
 test('yük aracı ağırlaştırır ve arkasını çökertir', () => {
   for (const car of Object.keys(CARS)) {

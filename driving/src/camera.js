@@ -6,7 +6,7 @@ const KEY = 'artvin-rider-view';
 
 export function createChaseCamera(camera, track) {
   const pos = new Vector3(), look = new Vector3(), dir = new Vector3(0, 0, 1), tmp = new Vector3();
-  let mode = 0, yaw = 0, snap = true;
+  let mode = 0, yaw = 0, snap = true, last = 0, surge = 0; // surge: yumuşatılmış hızlanma (m/s²)
   try { mode = Number(localStorage.getItem(KEY)) % VIEWS.length || 0; } catch { /* yoksay */ }
   let spin = 0.75;
   return {
@@ -37,6 +37,9 @@ export function createChaseCamera(camera, track) {
       }
       camera.up.set(0, 1, 0);
       const speed = Math.hypot(vel.x, vel.z);
+      // Hızlanırken kamera biraz geride kalır ve görüş açılır: itiş hissedilsin
+      const acc = snap || dt <= 0 ? 0 : Math.max(0, Math.min(8, (speed - last) / dt));
+      last = speed; surge = snap ? 0 : surge + (acc - surge) * (1 - Math.exp(-3 * dt));
       // Bakış yönü: aracın burnu ile gidiş yönünün karışımı (kayarken güzel görünür)
       let dx = fwd.x, dz = fwd.z;
       if (speed > 4 && fwd.x * vel.x + fwd.z * vel.z > 0) { dx = fwd.x * 0.6 + (vel.x / speed) * 0.4; dz = fwd.z * 0.6 + (vel.z / speed) * 0.4; }
@@ -44,7 +47,7 @@ export function createChaseCamera(camera, track) {
       let d = want - yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
       if (!falling) yaw += snap ? d : d * (1 - Math.exp(-5 * dt));
       dir.set(Math.sin(yaw), 0, Math.cos(yaw));
-      const back = (mode === 1 ? 9.5 : 6.2) + Math.min(speed, 35) * 0.05, high = mode === 1 ? 4.6 : 2.5;
+      const back = (mode === 1 ? 9.5 : 6.2) + Math.min(speed, 35) * 0.05 + surge * 0.12, high = mode === 1 ? 4.6 : 2.5;
       if (!falling) {
         const y = snap ? car.y : pos.y + (car.y - pos.y) * (1 - Math.exp(-9 * dt));
         pos.set(car.x, y, car.z);
@@ -65,7 +68,7 @@ export function createChaseCamera(camera, track) {
         look.lerp(car, 1 - Math.exp(-8 * dt));
       }
       camera.lookAt(look);
-      const fov = 60 + Math.min(speed, 38) * 0.4;
+      const fov = 60 + Math.min(speed, 38) * 0.4 + surge * 0.9;
       camera.fov += snap ? fov - camera.fov : (fov - camera.fov) * (1 - Math.exp(-4 * dt));
       camera.updateProjectionMatrix(); snap = false;
     },

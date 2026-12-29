@@ -47,7 +47,7 @@ export class Vehicle {
 
   clear() {
     this.steer = 0; this.speed = 0; this.grounded = 0; this.skid = 0; this.scrub = 0;
-    this.gear = 1; this.rpm = 800; this.shift = 0; this.shiftHold = 0; this.throttle = 0; this.cut = 0; this.transfer = 0; this.impact = 0;
+    this.gear = 1; this.rpm = 800; this.shift = 0; this.shiftHold = 0; this.throttle = 0; this.cut = 0; this.ease = 0; this.transfer = 0; this.impact = 0;
     for (const w of this.wheels) { w.omega = 0; w.length = REST; w.slip = 0; }
   }
 
@@ -116,8 +116,8 @@ export class Vehicle {
 
   ratio(gear = this.gear) { const c = this.setup.car; return (gear < 0 ? -c.reverse : c.gears[gear - 1]) * c.final; }
 
-  /** Otomatik vites. need: yokuş ve hava direnci için gereken itiş (N). */
-  shiftGear(dt, drive, speed, need) {
+  /** Otomatik vites. need: yokuş ve hava direnci için gereken itiş (N). descend: inişte motor freni için küçük vites. */
+  shiftGear(dt, drive, speed, need, descend) {
     const { car, power } = this.setup, e = car.engine;
     this.shift = Math.max(0, this.shift - dt); this.shiftHold = Math.max(0, this.shiftHold - dt);
     if (drive < 0) { if (this.gear > 0) { this.gear = -1; this.shift = 0.2; } return; }
@@ -127,7 +127,8 @@ export class Vehicle {
     const now = rpmIn(this.gear), up = e.idle + (e.redline - e.idle) * (0.34 + 0.6 * drive), down = e.idle + (e.redline - e.idle) * (0.1 + 0.3 * drive);
     const pull = (g) => (curveAt(e.torque, rpmIn(g)) * power * this.ratio(g) * car.efficiency) / car.wheelRadius;
     let to = this.gear;
-    if (now > up && this.gear < car.gears.length && (pull(this.gear + 1) > need * 1.08 || now > e.redline * 0.985)) to++;
+    if (descend) { if (this.gear > 2 && rpmIn(this.gear - 1) < e.redline * 0.7) to--; }
+    else if (now > up && this.gear < car.gears.length && (pull(this.gear + 1) > need * 1.08 || now > e.redline * 0.985)) to++;
     else if (this.gear > 1 && now < down && rpmIn(this.gear - 1) < e.redline * 0.86) to--;
     else if (this.gear > 1 && drive > 0.7 && pull(this.gear) < need && rpmIn(this.gear - 1) < e.redline * 0.92) to--;
     if (to !== this.gear) { this.shiftHold = to > this.gear ? 0.7 : 0.35; this.gear = to; this.shift = car.shiftTime; }
@@ -155,16 +156,30 @@ export class Vehicle {
     mu *= s.grip * car.grip;
 
     // Direksiyon: hızlandıkça açı, lastiğin en iyi tuttuğu yere kadar daralır (tuşla sürüş için).
-    const rate = Math.abs(input.steer) > 0.05 && input.steer * this.steer >= 0 ? s.steerSpeed : s.steerReturn;
+    // Virajda yüklüyken daha yumuşak döner; toplarken ve ters yöne basarken daha hızlıdır.
+    const yawRate = ang.dot(up), loaded = clamp(Math.abs(yawRate * speed) / Math.max(mu * g, 1), 0, 1);
+    let rate = s.steerReturn;
+    if (Math.abs(input.steer) > 0.05) rate = input.steer * this.steer < 0 ? s.steerReturn * 1.4 : Math.abs(input.steer) < Math.abs(this.steer) ? s.steerReturn : s.steerSpeed * (1 - s.steerLoad * loaded);
     this.steer = approach(this.steer, clamp(input.steer, -1, 1), rate * dt);
     const best = Math.atan((car.wheelbase * mu * g) / Math.max(abs * abs, 1)) + ALPHA * s.peak * peak * 0.85;
     let angle = this.steer * Math.min(car.maxSteer * DEG, best * s.steerOver);
     if (speed > 4) angle += clamp(beta, -0.8, 0.8) * s.counter;
     angle = clamp(angle, -car.maxSteer * 1.1 * DEG, car.maxSteer * 1.1 * DEG);
 
+    // Viraj dengesi: direksiyon basılıyken burun istenen kadar dönemiyorsa (önden kaçıyorsa) gaz kısılır. Fren yapılmaz.
+    let push = 0;
+    if (s.cornerCut && speed > 7 && this.grounded >= 2) {
+      const cap = (mu * g * 1.05) / speed, want = clamp((speed / car.wheelbase) * Math.tan(angle), -cap, cap);
+      const short = Math.abs(want) > 0.05 ? 1 - (yawRate * Math.sign(want)) / Math.abs(want) : 0;
+      push = clamp((short - 0.08) * 6, 0, 1) * clamp((Math.abs(this.steer) - 0.35) * 2.5, 0, 1) * clamp((speed - 7) / 4, 0, 1) * s.cornerCut;
+    }
+    this.ease += (push - this.ease) * (1 - Math.exp(-dt * (push > this.ease ? 8 : 3)));
+
     // Motor ve vites
     const drag = 0.6 * car.cdA * speed * speed;
-    this.shiftGear(dt, drive, speed, m * g * forward.y + drag);
+    // Yokuş aşağı, ayak gazda ve frende değilken: hızı tutmak için gereken geri çekiş (N)
+    const hold = !drive && !brake && !input.handbrake && speed > 5 && forward.y < -0.03 ? Math.max(0, -m * g * forward.y - drag - m * g * 0.012) : 0;
+    this.shiftGear(dt, drive, speed, m * g * forward.y + drag, hold > 0);
     const ratio = this.ratio(), rear = s.driveRear >= 0 ? s.driveRear : 0;
     const [fl, fr, rl, rr] = this.wheels;
     const axleSpeed = ((fl.omega + fr.omega) * (1 - rear) + (rl.omega + rr.omega) * rear) / 2;
@@ -176,8 +191,12 @@ export class Vehicle {
     let torque = 0;
     if (drive && !this.shift) {
       const limit = clamp((e.redline * 1.02 - geared) / 150, 0, 1), top = s.topSpeed ? clamp((s.topSpeed / 3.6 - abs) / 2, 0, 1) : 1;
-      torque = Math.abs(drive) * curveAt(e.torque, Math.max(geared, launch)) * s.power * limit * top * (1 - this.cut);
-    } else if (!drive && !slipping) torque = -(12 + 0.0085 * geared) * s.engineBrake;
+      torque = Math.abs(drive) * curveAt(e.torque, Math.max(geared, launch)) * s.power * limit * top * (1 - this.cut) * (1 - this.ease);
+    } else if (!drive && !slipping) {
+      const base = (12 + 0.0085 * geared) * s.engineBrake;
+      // İnişte motor freni, en çok düzdekinin üç katına kadar, hızın artmasını önleyecek kadar güçlenir.
+      torque = -clamp((hold * R) / Math.max(Math.abs(ratio), 1), base, base * 3);
+    }
     const axleTorque = torque * ratio * car.efficiency;
 
     // Dört çeker: bir aks ötekinden hızlı dönünce kavrama torkun bir bölümünü yavaş olana geçirir.

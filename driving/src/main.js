@@ -13,6 +13,8 @@ import { createSound } from './sound.js';
 import { createScreen } from '../../radio/src/screen.js';
 import { createAudioSettings } from './audio-settings.js';
 import { createGarage, createPicker } from './garage.js';
+import { createMenu, twoStep } from './menu.js';
+import { createTips } from './tips.js';
 import { createTuning } from './tuning.js';
 import { createOnFoot } from './foot/on-foot.js';
 import { createFeedback } from './feedback/form.js';
@@ -45,16 +47,22 @@ async function boot() {
   const view = createScene($('game'), sim, track, map.world), chase = createChaseCamera(view.camera, track), audio = createAudioSettings($('audio')), sound = createSound(audio), cockpit = createCockpit();
   const screen = createScreen({ audio: () => sound.radio }); audio.show('radio');
   const head = createHead(), mirrors = createMirrors(cockpit.mirrors);
-  const tuning = createTuning(garage, mirrors), refreshPicker = createPicker(garage, { cars: $('cars'), styles: $('styles'), info: $('pick-info') });
+  const tuning = createTuning(garage, mirrors), refreshPicker = createPicker(garage, { cars: $('cars'), styles: $('styles'), carFacts: $('car-facts'), carInfo: $('car-info'), styleInfo: $('style-info'), carNow: $('tab-car').lastChild, styleNow: $('tab-style').lastChild });
   sound.setCar(garage.car); cockpit.setCar(garage.car);
   let playing = false, noticeUntil = 0, ui = null, fly = null, flying = false, resting = false; // resting: oyun içinde araç menüsü açık
 
   const notice = (text, seconds = 2) => { $('notice').textContent = text; $('notice').classList.add('on'); noticeUntil = performance.now() + seconds * 1000; };
   const read = createInput((act) => {
     if (feedback.open) return;
+    if (act === 'back') return back();
+    if (act === 'menu') { if (!started) { if (!playing) start(); } else if (!flying && !ui?.open) { audio.toggle(false); setResting(!resting); } }
+    if (act === 'full') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+    if (act === 'restart' && resting) twoStep(document.querySelector('#acts [data-act=restart]'), () => { setResting(false); start(); });
+    if (act === 'home' && resting) twoStep(document.querySelector('#acts [data-act=home]'), () => { setResting(false); showHome('Artvin Rider', map.intro, 'Sür'); });
+    if (resting && /^(feedback|fly|map|screen)$/.test(act)) setResting(false); // moladan seçilen iş oyunun içinde açılır
     if (act === 'feedback' && feedback.ready) { if (near) leaveScreen(); if (playerOn()) screen.close(); audio.toggle(false); feedback.start(); }
     if (act === 'tune') tuning.toggle();
-    if (act === 'garage' && started) setResting(!resting);
+    if (act === 'garage' && started) { setResting(!resting); if (resting) menu.show('car'); }
     const pick = act.startsWith('style') && Object.keys(STYLES)[act.slice(5) - 1];
     if (pick) { garage.setStyle(pick); if (playing) notice(STYLES[pick].name, 1); }
     if (act === 'audio') { near = false; screen.close(); audio.toggle(); }
@@ -92,7 +100,7 @@ async function boot() {
   const glide = { t: 1, p: new Vector3(), q: new Quaternion(), from(c) { this.t = 0; this.p.copy(c.position); this.q.copy(c.quaternion); }, apply(c, dt) {
     if (this.t >= 1) return; this.t = Math.min(1, this.t + dt / 0.55); const k = 1 - this.t * this.t * (3 - 2 * this.t); c.position.lerp(this.p, k); c.quaternion.slerp(this.q, k);
   } };
-  function toggleLabel() { document.querySelector('#buttons [data-act=reset]').textContent = foot.on ? 'Arabaya dön' : 'Yola dön'; }
+  function toggleLabel() { document.querySelector('#buttons [data-act=reset] span').textContent = foot.on ? 'Arabaya dön' : 'Yola dön'; }
   // Geri bildirim: feedback/. Konum, o an izlenen şeyindir: araba, karakter ya da uçuş kamerası
   const feedback = createFeedback({ canvas: $('game'), notice, where: () => {
     const cam = view.camera.position, look = view.camera.getWorldDirection(new Vector3()), me = flying ? cam : foot.on ? foot.pos : sim.vehicle.pos, r = (n, d = 2) => Number(n.toFixed(d)), at = (p) => [r(p.x), r(p.y), r(p.z)];
@@ -119,7 +127,7 @@ async function boot() {
   canvas.addEventListener('pointerup', (e) => { if (!head.up(e.pointerId) || !looking()) return; if (near) leaveScreen(); else if (cockpit.hitsScreen(e.clientX, e.clientY)) { audio.toggle(false); near = true; } });
   canvas.addEventListener('pointercancel', () => head.cancel());
   canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // sağ tık menüsü açıkken tuşların kalktığı görülmez
-  addEventListener('keydown', (e) => { if (e.code === 'Escape' && near) leaveScreen(); }, true);
+  addEventListener('keydown', (e) => { if (e.code === 'Escape' && near) { leaveScreen(); e.stopImmediatePropagation(); } }, true);
   function setFly(on) {
     flying = on;
     if (on) { const f = sim.vehicle.forward; fly.enter(view.camera.position.clone(), Math.atan2(f.x, f.z)); } else { fly.exit(); chase.snap(); foot.snap(); }
@@ -140,34 +148,53 @@ async function boot() {
   }
   if (matchMedia('(pointer: coarse)').matches) { document.body.classList.add('touch'); $('screen-hint').textContent = 'Geri dönmek için ekranın dışına dokun'; }
 
+  const touch = document.body.classList.contains('touch');
+  const menu = createMenu((tab) => { if (tab === 'person') chase.angle = 0.25; }), tips = createTips({ el: $('tip'), touch, map: !!ui });
+  $('full').hidden = !document.fullscreenEnabled;
+  document.addEventListener('fullscreenchange', () => { $('full').lastElementChild.textContent = document.fullscreenElement ? 'Küçült' : 'Tam ekran'; });
+
   let started = false;
+  /** Esc: en üstteki şeyi kapatır; kapatacak bir şey yoksa mola verir ya da moladan çıkar. Haritanın kendi Esc'i var. */
+  function back() {
+    if (!$('audio').hidden) audio.toggle(false);
+    else if (tuning.open) tuning.toggle();
+    else if (!started || ui?.open) return;
+    else if (flying) setFly(false);
+    else if (screen.isOpen && !resting) screen.close();
+    else setResting(!resting);
+  }
+  function showHome(title, text, label) {
+    foot.enter(); toggleLabel(); screen.close(); audio.toggle(false); playing = started = false;
+    $('menu').querySelector('h1').textContent = title; $('menu-text').textContent = text; $('start').textContent = label;
+    $('menu').hidden = false; $('hud').hidden = $('touch').hidden = true; if (ui) $('map-ui').hidden = true;
+  }
   function setResting(on) {
     if (on && (flying || ui?.open)) return;
     resting = on; document.body.classList.toggle('resting', on);
-    $('menu').querySelector('h1').textContent = on ? 'Araç ve sürüş' : 'Artvin Rider';
-    $('menu-text').hidden = on; $('start').textContent = 'Devam et'; $('menu').hidden = !on;
+    $('menu').querySelector('h1').textContent = on ? 'Mola' : 'Artvin Rider';
+    $('menu-text').textContent = `Süre ${clock(sim.time)}, düşüş ${sim.falls}${sim.offRoute ? '' : `. ${$('climb-text').textContent}`}`; $('start').textContent = 'Devam et'; $('menu').hidden = !on; $('menu-body').scrollTop = 0;
+    if (on) { near = false; if (!playerOn()) screen.close(); } else { audio.toggle(false); if (tuning.open) tuning.toggle(); }
     $('touch').hidden = on || !document.body.classList.contains('touch');
   }
   const start = () => {
     if (resting) return setResting(false);
-    started = true; $('menu-text').hidden = false;
-    sim.restart(); playing = true; sound.start();
+    started = true; foot.enter(); toggleLabel(); audio.toggle(false);
+    sim.restart(); chase.snap(); playing = true; sound.start();
     $('menu').hidden = true; $('hud').hidden = false; if (ui) $('map-ui').hidden = false; $('touch').hidden = !document.body.classList.contains('touch');
     $('start').blur();
   };
   $('start').addEventListener('click', start);
-  $('start').disabled = false; $('start').textContent = 'Sür';
+  $('start').disabled = false; $('start').textContent = 'Sür'; $('menu').classList.remove('loading');
 
   function finish() {
     let best = null;
     try { best = Number(localStorage.getItem(BEST)) || null; if (!best || sim.time < best) localStorage.setItem(BEST, String(sim.time)); } catch { /* yoksay */ }
-    $('menu').querySelector('h1').textContent = map.done;
-    $('menu-text').textContent = `Süre ${clock(sim.time)}, düşüş ${sim.falls}. ${!best ? '' : sim.time < best ? `Yeni rekor! Önceki: ${clock(best)}` : `Rekorun: ${clock(best)}`}`;
-    $('start').textContent = 'Tekrar sür'; $('menu').hidden = false; $('touch').hidden = true; playing = started = false;
+    showHome(map.done, `Süre ${clock(sim.time)}, düşüş ${sim.falls}. ${!best ? '' : sim.time < best ? `Yeni rekor! Önceki: ${clock(best)}` : `Rekorun: ${clock(best)}`}`, 'Tekrar sür');
   }
 
   // Fizik sabit adımla ilerler, görüntü iki adım arasını yumuşatır.
   const a = { p: new Vector3(), q: new Quaternion() }, b = { p: new Vector3(), q: new Quaternion() };
+  a.p.copy(sim.vehicle.pos); a.q.copy(sim.vehicle.quat); // yoksa ilk karede araba haritanın dışında görünür
   const pos = new Vector3(), quat = new Quaternion(), idle = { throttle: 0, brake: 0, steer: 0, handbrake: 0, run: false };
   let jammed = 0, last = performance.now(), acc = 0, falls = 0, puff = 0;
 
@@ -175,7 +202,8 @@ async function boot() {
     const dt = Math.min((now - last) / 1000, 0.1); last = now; acc += dt;
     const paused = playing && (flying || resting || ui?.open || feedback.open);
     const { car, wheels, tail } = view.model;
-    const input = !playing || paused ? idle : params.has('auto') ? autopilot(sim, 9) : read();
+    const held = params.has('auto') ? null : read(); // molada da okunur: oyun kolunun menü düğmesi çalışsın
+    const input = !playing || paused ? idle : held ?? autopilot(sim, 9);
     if (paused) acc = 0;
     while (acc >= DT) {
       a.p.copy(sim.vehicle.pos); a.q.copy(sim.vehicle.quat);
@@ -210,7 +238,12 @@ async function boot() {
     const showing = (!playing || resting) && !flying;
     if (view.camera.view?.enabled && !showing) view.camera.clearViewOffset();
     foot.frame(dt, acc / DT, { menu: showing, playing });
-    if (showing) { chase.showcase(dt, foot.focus ?? pos, foot.on ? foot.yaw : Math.atan2(v.forward.x, v.forward.z)); foot.snap(); }
+    if (showing) {
+      const who = foot.person.group, person = menu.tab === 'person' && who.visible; // Karakter sekmesinde kamera ona yaklaşır
+      if (person) chase.showcase(dt, { x: who.position.x, y: who.position.y + 0.85, z: who.position.z }, who.rotation.y, 0.62);
+      else chase.showcase(dt, foot.focus ?? pos, foot.on ? foot.yaw : Math.atan2(v.forward.x, v.forward.z));
+      foot.snap();
+    }
     else if (inside) { const r = screen.radio?.state; cockpit.setScreen(r?.playing ? r.song.title : ''); head.update(dt, v.speed); cockpit.update(dt, v, v.steer, pos, quat, view.camera, head, dive); chase.snap(); glide.t = 1;
       if (near && dive === 1) { if (!docked) { docked = true; screen.open(); panel.classList.add('at-dash'); } placeScreen(); } }
     else if (flying) { if (!feedback.open) fly.update(dt); }
@@ -229,13 +262,13 @@ async function boot() {
       $('time').textContent = clock(sim.time); $('falls').textContent = `Düşüş: ${sim.falls}`;
       $('speed').textContent = Math.round(Math.abs(v.speed) * 3.6);
       $('gear').textContent = v.gear < 0 ? 'G' : v.gear; $('rev').style.width = `${Math.min(100, (100 * v.rpm) / v.setup.car.engine.redline).toFixed(0)}%`;
-      $('ride').textContent = `${v.setup.car.name}, ${v.setup.name}`;
       $('surface').textContent = v.grounded ? SURFACES[v.wheels.find((w) => w.grounded).surface].label : 'Havada';
       const left = Math.max(0, track.finish - sim.near.s);
-      $('climb-fill').style.height = `${(100 * Math.min(1, sim.near.s / track.finish)).toFixed(1)}%`;
+      $('climb-fill').style.width = `${(100 * Math.min(1, sim.near.s / track.finish)).toFixed(1)}%`;
       $('climb-text').textContent = sim.offRoute ? (document.body.classList.contains('touch') ? 'Rota dışı' : 'Rota dışı, dönmek için R') : `${map.goal} ${left < 1000 ? `${Math.round(left / 10) * 10} m` : `${(left / 1000).toFixed(1).replace('.', ',')} km`}`;
       if (sim.state === 'finished') finish();
     }
+    tips.step(dt, { ok: playing && !paused && !foot.on && !sim.falling && !near && !screen.isOpen && $('audio').hidden, speed: Math.abs(v.speed) });
     const h = v.forward;
     const car2 = { x: pos.x, y: pos.y, z: pos.z, yaw: Math.atan2(h.x, h.z), speed: v.speed, parked: null }, me = foot.pos;
     if (playing) ui?.update(dt, foot.on ? { x: me.x, y: me.y, z: me.z, yaw: foot.yaw, speed: foot.speed, parked: car2 } : car2);
@@ -246,7 +279,7 @@ async function boot() {
     feedback.capture();
     requestAnimationFrame(frame);
   }
-  if (params.has('auto') || params.has('dev')) window.artvin = { map, get ui() { return ui; }, cockpit, mirrors, head, foot, garage, chase, feedback, sim, view, track, start };
+  if (params.has('auto') || params.has('dev')) window.artvin = { map, get ui() { return ui; }, menu, cockpit, mirrors, head, foot, garage, chase, feedback, sim, view, track, start };
   requestAnimationFrame(frame);
 }
 

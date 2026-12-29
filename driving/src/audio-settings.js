@@ -31,7 +31,7 @@ export function createAudioSettings(root) {
   draw();
   const api = {
     value, set, show: (k) => { rows[k].row.hidden = false; }, onChange: (f) => { listeners.add(f); f(value); },
-    toggle(on = root.hidden) { root.hidden = !on; if (on) close.focus({ preventScroll: true }); else document.activeElement?.blur?.(); },
+    toggle(on = root.hidden) { root.hidden = !on; if (on) root.focus({ preventScroll: true }); else document.activeElement?.blur?.(); },
   };
   return api;
 }

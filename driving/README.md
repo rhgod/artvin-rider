@@ -14,6 +14,10 @@ Adrese `?auto` eklenirse araç yolu kendi sürer.
 
 Oyunda **T** tuşuna bas, değerleri oynat, "Ayarları kopyala" de. Beğenilen değerler [src/config.js](src/config.js) içine yazılır.
 
+## Arayüz
+
+Menü `index.html` + `src/menu.js`: girişte ve molada (Esc, P, "Menü") aynı panel, sekmeleri Araç, Sürüş, Karakter, Yardım. Yalnız molada görünen düğmeler `in-rest` sınıfını taşır. İlk sürüşün ipuçları `src/tips.js`; yeniden görmek için tarayıcıda `artvin-rider-tips-v1` kaydını sil. Renk ve ölçüler `src/style.css` başında.
+
 ## Dosyalar
 
 | Dosya | Görevi |

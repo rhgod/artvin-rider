@@ -1,18 +1,17 @@
 #foot-act { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 8px 18px 8px 10px; font-size: 17px; font-weight: 700; color: #fff; background: #14261cd8; border: 2px solid #fff; border-radius: 6px; }
 #foot-act:hover { background: #14261c; }
 #foot-act kbd { min-width: 28px; padding: 3px 7px; font: inherit; text-align: center; color: var(--ink); background: var(--paper); border-radius: 4px; }
-.touch #foot-act { bottom: 98px; padding: 8px 20px; } .touch #foot-act kbd { display: none; }
+.touch #foot-act { bottom: calc(var(--sb) + 104px); padding: 8px 20px; } .touch #foot-act kbd { display: none; }
 #foot-help { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); margin: 0; padding: 7px 14px; white-space: nowrap; font-size: 15px; color: #fff; background: #14261cb0; border-radius: 4px; pointer-events: none; }
 .touch #foot-help { bottom: 154px; white-space: normal; width: min(320px, calc(100vw - 40px)); text-align: center; }
-.walking #gauge, .walking #climb, .walking #run, .walking #touch, .walking [data-act=tune] { display: none !important; }
+.walking #gauge, .walking #run, .walking #touch { display: none !important; }
 .resting #foot-act, .resting #foot-help, .resting #foot-touch, .flying #foot-act, .flying #foot-help, .flying #foot-touch { display: none; }
-#foot-touch { position: fixed; right: 16px; bottom: 18px; display: flex; gap: 10px; }
+#foot-touch { position: fixed; right: calc(var(--sr) + 16px); bottom: calc(var(--sb) + 18px); display: flex; gap: 10px; }
 #foot-touch button { min-width: 72px; height: 66px; font-size: 15px; font-weight: 700; color: #fff; background: #14261c99; border: 2px solid #fff8; border-radius: 12px; touch-action: none; }
 #foot-touch button[aria-pressed=true] { background: var(--red); }
 #foot-stick { position: fixed; width: 116px; height: 116px; margin: -58px; border: 2px solid #fff9; background: #14261c40; border-radius: 50%; pointer-events: none; }
 #foot-stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; background: #fffc; border-radius: 50%; }
 #people { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; } #garage #people button { padding: 8px 6px; text-align: center; }
 
-/* Alçak ekranda menü kayar; Sür düğmesi hep görünsün */
-@media (max-height: 620px) { #menu #start { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 6px var(--paper); } }
-@media (max-height: 460px) { .touch #foot-help { bottom: 16px; width: auto; white-space: nowrap; } }
+@media (max-height: 460px) { .touch #foot-act { bottom: calc(var(--sb) + 14px); } .touch #foot-help { bottom: calc(var(--sb) + 72px); width: auto; white-space: nowrap; } }
+@media (max-width: 560px) { .touch #foot-act { left: 14px; transform: none; } } /* hız göstergesinin altına girmesin */

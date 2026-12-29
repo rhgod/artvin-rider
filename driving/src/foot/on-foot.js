@@ -32,8 +32,8 @@ export function createOnFoot({ RAPIER, sim, track, view, world, sound, notice, c
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {}; } catch { /* yoksay */ }
   const person = createPerson(Object.hasOwn(OUTFITS, saved.outfit ?? '') ? saved.outfit : DEFAULT_OUTFIT, !!saved.glasses);
   person.group.visible = false; view.scene.add(person.group);
-  const people = el('div', 'people'); people.setAttribute('role', 'group'); people.setAttribute('aria-label', 'Karakterin kıyafeti'); document.getElementById('styles').after(people);
-  const refresh = () => { for (const b of people.children) b.setAttribute('aria-pressed', b.dataset.id ? b.dataset.id === person.outfit : person.glasses); };
+  const people = el('div', 'people'); people.setAttribute('role', 'group'); people.setAttribute('aria-label', 'Karakterin kıyafeti'); document.getElementById('pane-person').append(people); const wearing = document.getElementById('tab-person').lastChild;
+  const refresh = () => { for (const b of people.children) b.setAttribute('aria-pressed', b.dataset.id ? b.dataset.id === person.outfit : person.glasses); wearing.textContent = OUTFITS[person.outfit].name; };
   const wear = (id, glasses) => { person.dress(id, glasses); try { localStorage.setItem(KEY, JSON.stringify({ outfit: person.outfit, glasses: person.glasses })); } catch { /* yoksay */ } refresh(); };
   for (const [id, o] of [...Object.entries(OUTFITS), ['', { name: 'Gözlük' }]]) { const b = el('button', '', o.name); b.type = 'button'; b.dataset.id = id; b.addEventListener('click', () => { b.blur(); if (id) wear(id, person.glasses); else wear(person.outfit, !person.glasses); }); people.append(b); }
   refresh();

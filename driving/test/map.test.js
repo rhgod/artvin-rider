@@ -19,7 +19,7 @@ test('gerçek harita', { skip }, async (t) => {
   const bin = readFileSync(file('public/data/terrain.bin'));
   const data = createMapData(JSON.parse(readFileSync(file('public/data/map.json'))), bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length));
   const { meta } = data;
-  const track = adaptTrack(createTrack(data), meta, data.groundAt);
+  const track = adaptTrack(createTrack(data, undefined, true), meta, data.groundAt); // oyundaki gibi: Artvin’den Şavşat’a
   const make = () => new Simulation(RAPIER, track, makeSetup());
   const put = (sim, pose, speed = 0) => {
     sim.vehicle.reset(pose); sim.falling = 0; sim.trail = []; sim.sidePose = sim.nextSide = null;
@@ -29,7 +29,7 @@ test('gerçek harita', { skip }, async (t) => {
 
   await t.test('rota baştan sona düşmeden sürülüyor', () => {
     const sim = make();
-    for (let k = 0; k < 120 * 900 && sim.state !== 'finished'; k++) sim.step(autopilot(sim, 5.5));
+    for (let k = 0; k < 120 * 7200 && sim.state !== 'finished'; k++) sim.step(autopilot(sim, 5.5));
     assert.equal(sim.state, 'finished'); assert.equal(sim.falls, 0);
   });
 
@@ -81,6 +81,8 @@ test('gerçek harita', { skip }, async (t) => {
     for (let i = 60; i < track.road.length - 60; i += 5) for (const side of [1, -1]) {
       const p = track.road[i], at = (d) => data.heightAt(p.x + p.lx * side * d, p.z + p.lz * side * d);
       if (!(p.y - at(14) > 7 && p.y - at(26) > 13) || steep >= 25) continue;
+      const out = p.half + 3, sx = p.x + p.lx * side * out, sz = p.z + p.lz * side * out;
+      if (meta.buildings.some((b) => b.p.some(([x, z]) => Math.hypot(x - sx, z - sz) < 12))) continue; // binanın içine konan araba fırlar
       steep++; sim.restart(); sim.state = 'running'; sim.index = sim.safeIndex = i;
       const yaw = Math.atan2(p.lx * side, p.lz * side);
       put(sim, { x: p.x + p.lx * side * (p.half + 3), y: at(p.half + 3) + 1, z: p.z + p.lz * side * (p.half + 3), yaw }, 12);

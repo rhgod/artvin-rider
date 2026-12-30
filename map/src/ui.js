@@ -66,7 +66,7 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
 
   // --- Ortak çizim: ctx dünya koordinatına ayarlı, k = piksel / metre ---
   function draw(c, k, { simple } = {}) {
-    if (chart.complete && chart.naturalWidth) { c.imageSmoothingEnabled = true; c.drawImage(chart, X0, Z0, chart.naturalWidth * 11, chart.naturalHeight * 11); }
+    if (chart.complete && chart.naturalWidth) { c.imageSmoothingEnabled = true; c.drawImage(chart, X0, Z0, X1 - X0, Z1 - Z0); }
     c.lineJoin = c.lineCap = 'round';
     c.strokeStyle = '#6fa8bb'; c.lineWidth = Math.max(6, 1.6 / k); c.stroke(rivers);
     if (k > .16) { c.fillStyle = k > .5 ? '#b3a28c' : '#a8957d'; c.fill(homes); }

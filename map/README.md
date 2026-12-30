@@ -1,6 +1,6 @@
 # Artvin haritası
 
-Gerçek veriden üretilen low-poly harita. İlk bölüm: Şavşat üst girişi → Cumhuriyet Caddesi → Şavşat Kalesi → Meydancık kavşağı (14,4 km).
+Gerçek veriden üretilen low-poly harita. Ana yol: Artvin merkez → Deriner Baraj Gölü → Meydancık kavşağı → Şavşat (D010, 72 km). Oyun bu yolu Artvin'den başlayarak sürdürür.
 Birim metre, +Y yukarı, x doğu, z güney. (0,0) = Şavşat merkez, Y gerçek rakım.
 
 ```
@@ -8,15 +8,27 @@ npm install
 npm run dev      # haritayı gez: http://localhost:5181
 npm test         # yolun sürülebilir olduğunu denetler
 npm run fetch    # OSM + yükseklik + arazi örtüsü verisini yeniden indirir (data-src/)
-npm run map      # haritayı yeniden üretir (public/data/)
+npm run map      # haritayı yeniden üretir (public/data/), 10 dakika kadar
 ```
+
+Overpass'a erişilemiyorsa (bulut ortamı) aynı veri Overture Maps'in açık kopyasından alınır:
+
+```
+pip install pyarrow shapely && python tools/fetch-overture.py
+node tools/overture.mjs && node tools/fetch.mjs dem && npm run map
+```
+
+## Artvin yolu
+- Kavşağın batısında arazi yalnız yolun iki yanında 320 m ayrıntılıdır (`CORRIDOR`); Artvin merkez sade bir kasabadır (`ARTVIN`).
+- **Gerçek:** yolun güzergâhı ve köprüleri (OSM), arazi, baraj göllerinin kıyısı, Çoruh ve Berta, evlerin yeri ve taban ölçüsü.
+- **Tahmin:** evlerin kat sayısı ve rengi, baraj su kotu (yükseklik verisinden), köprülerin biçimi, Artvin çıkışındaki "Şavşat" levhası.
 
 Bölümü uzatmak için `tools/config.mjs` içindeki `BBOX` ve `ROUTES` değişir, sonra `fetch` ve `map` çalışır.
 
 ## Oyuna bağlamak
 
 - `src/data.js`: Three.js'siz veri. `loadMapData(base)` → `groundAt(x, z, yMax)`, `heightAt`, `colliders([x, z, yarıçap])`, `barriers()`.
-- `src/track.js`: `createTrack(data)` → `driving/` tarafının beklediği `track` nesnesi (`road`, `nearest`, `buildTerrain`, `buildRibbon`, `buildRails`, `pose`...). Arazi ağı yolu ve köprüleri zaten içerir.
+- `src/track.js`: `createTrack(data, id, ters)` → `driving/` tarafının beklediği `track` nesnesi (`road`, `nearest`, `buildTerrain`, `buildRibbon`, `buildRails`, `pose`...). Arazi ağı yolu ve köprüleri zaten içerir.
 - `src/map.js`: `loadArtvinMap()` → `{ group, track(), update(camera), ... }`, yani çizilecek sahne.
 
 ## Neresi gerçek, neresi tahmin
@@ -26,7 +38,7 @@ OSM'de çizilmemiş evler gerçek yerleşim alanlarının içine üretilmiştir 
 
 ## Kaynaklar
 
-© OpenStreetMap contributors (ODbL) · Microsoft Global ML Building Footprints ve Road Detections (ODbL) · Copernicus DEM GLO-30 © DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, sağlayan: ESA · © ESA WorldCover project 2021 (CC BY 4.0)
+© OpenStreetMap contributors (ODbL), bir bölümü Overture Maps Foundation dağıtımından · Microsoft Global ML Building Footprints ve Road Detections (ODbL) · Copernicus DEM GLO-30 © DLR e.V. 2010-2014, © Airbus Defence and Space GmbH 2014-2018, sağlayan: ESA · © ESA WorldCover project 2021 (CC BY 4.0)
 
 ## Tabelalar ve bilinen yerler
 - Dükkân, lokanta, eczane, okul ve kurum adları `tools/places.mjs` içindedir; her satırda kaynağı yazar (`osm`, `bakıldı`, `yaklaşık`). Düzeltmek için satırı değiştirip `npm run map` çalıştırın. `node tools/fetch-poi.mjs` OSM'deki adları yeniden listeler.
@@ -65,7 +77,7 @@ D010'un Yavuzköy'deki dar kıvrımı elle ayrıntılandırıldı: yerler `tools
 1. Göllerde yürüyüş yolu, giriş kulübesi, kahverengi yön levhaları; Pınarlı'da beton yol bölümü.
 2. Yavuzköy'de yalak, tel çit, ot biçilmiş teraslar ve kafes aydınlatma direkleri.
 3. Zayıf telefonda ölçüm. Harita büyüdü: `terrain.bin` tek parça iniyor, daha da büyürse bölgelere ayrılmalı.
-4. Meydancık ayrımından Artvin merkeze yol (66 km).
+4. Artvin yolunda gerçek yol levhaları, Deriner barajı ve Artvin'in bilinen yapıları (fotoğraf gelirse).
 
 ## Yol türleri
 `asphalt`, `town` (beton, parke), `broken` (bozuk asfalt), `gravel`, `dirt`. `roads[].src` kaynağını söyler:

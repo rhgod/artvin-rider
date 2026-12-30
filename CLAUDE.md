@@ -26,7 +26,7 @@ cd radio && npm test
 
 ## Dikkat
 - Metre, +Y yukarı. Harita: x doğu, z güney, (0,0) Şavşat merkez. Araç ve karakter: +Z ileri, +X sol.
-- `map/public/data/` üretilir, elle düzenleme. `npm run map` için önce `npm run fetch` ve `node tools/fetch-houses.mjs` gerekir (`data-src/` git dışında).
+- `map/public/data/` üretilir, elle düzenleme. `npm run map` için önce veri indirilir (`data-src/` git dışında; yolu `map/README.md` anlatır).
 - `main`'e her gönderim siteyi yayınlar. CI yalnız `driving` testlerini çalıştırır; `map` ve `radio` testlerini kendin çalıştır.
 - Zemin türleri birkaç dosyada tekrar eder; yenisini eklerken `grep -rl broken driving/src map/src map/tools` ile hepsini bul.
 - Fizik (`simulation.js`, `vehicle.js`, `walker.js`) ekransız çalışır; DOM ekleme.

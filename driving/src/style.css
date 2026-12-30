@@ -59,6 +59,7 @@ body:not(.resting) #acts { grid-template-columns: repeat(auto-fit, minmax(120px,
 #run { position: absolute; top: calc(var(--st) + 14px); left: calc(var(--sl) + 16px); display: grid; min-width: 168px; padding: 10px 14px; background: var(--glass); border-radius: 6px; }
 #run b { font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
 #run span { font-size: 14px; } #falls { margin-top: 4px; }
+#weather { margin-top: 2px; opacity: 0.85; } #weather-line a { color: inherit; font-size: 12px; opacity: 0.7; white-space: nowrap; }
 #climb { height: 6px; margin: 7px 0 5px; background: #fff4; border-radius: 3px; overflow: hidden; }
 #climb i { display: block; height: 100%; width: 0; background: #fff; }
 #gauge { position: absolute; right: calc(var(--sr) + 16px); bottom: calc(var(--sb) + 16px); padding: 12px 16px; text-align: right; background: var(--glass); border-radius: 6px; }

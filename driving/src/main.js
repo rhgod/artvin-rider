@@ -20,6 +20,8 @@ import { createOnFoot } from './foot/on-foot.js';
 import { createFeedback } from './feedback/form.js';
 import { STYLES } from './styles.js';
 import { autopilot } from './autopilot.js';
+import { PRESETS, describe, fetchWeather, fromReport } from './weather.js';
+import { createWeatherView } from './weather-view.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -111,7 +113,7 @@ async function boot() {
       lat, lon, x: r(me.x), y: r(me.y), z: r(me.z),
       details: {
         version: __VERSION__, map: map.id, mode: !playing ? 'menu' : flying ? 'ucus' : foot.on ? 'yaya' : 'araba', mapOpen: !!ui?.open, camera: at(cam), look: at(look), fov: r(view.camera.fov, 0),
-        car: garage.car, style: sim.vehicle.setup.name, speed: r(sim.vehicle.speed * 3.6, 0), carAt: at(sim.vehicle.pos), time: r(sim.time, 1), falls: sim.falls,
+        car: garage.car, style: sim.vehicle.setup.name, speed: r(sim.vehicle.speed * 3.6, 0), weather: sky && describe(sky), carAt: at(sim.vehicle.pos), time: r(sim.time, 1), falls: sim.falls,
         screen: [innerWidth, innerHeight, devicePixelRatio], browser: navigator.userAgent.slice(0, 300),
       },
     };
@@ -190,6 +192,23 @@ async function boot() {
     let best = null;
     try { best = Number(localStorage.getItem(BEST)) || null; if (!best || sim.time < best) localStorage.setItem(BEST, String(sim.time)); } catch { /* yoksay */ }
     showHome(map.done, `Süre ${clock(sim.time)}, düşüş ${sim.falls}. ${!best ? '' : sim.time < best ? `Yeni rekor! Önceki: ${clock(best)}` : `Rekorun: ${clock(best)}`}`, 'Tekrar sür');
+  }
+
+  // Artvin'in o anki havası (yalnız gerçek haritada). ?hava=kar gibi yazılırsa o hava denenir.
+  const weather = map.world && createWeatherView(view, { clouds: map.world.group.getObjectByName('bulut')?.material, light: touch });
+  let sky = null;
+  function showWeather(w, live) {
+    weather.set(w, !sky || !live); sky = w;
+    $('weather').textContent = live ? `Artvin: ${describe(w)}` : `Deneme: ${w.label}`;
+    $('weather-line').firstElementChild.textContent = live ? `Artvin’de şu an: ${describe(w)}.` : `Deneme havası: ${w.label}.`;
+    $('weather').hidden = $('weather-line').hidden = false;
+    $('weather-line').lastElementChild.hidden = !live;
+  }
+  if (weather) {
+    const preset = PRESETS[params.get('hava')];
+    const refresh = () => fetchWeather().then((w) => { if (w) showWeather(w, true); });
+    if (preset) showWeather(fromReport(preset), false);
+    else { refresh(); setInterval(refresh, 15 * 60_000); }
   }
 
   // Fizik sabit adımla ilerler, görüntü iki adım arasını yumuşatır.
@@ -273,6 +292,7 @@ async function boot() {
     const car2 = { x: pos.x, y: pos.y, z: pos.z, yaw: Math.atan2(h.x, h.z), speed: v.speed, parked: null }, me = foot.pos;
     if (playing) ui?.update(dt, foot.on ? { x: me.x, y: me.y, z: me.z, yaw: foot.yaw, speed: foot.speed, parked: car2 } : car2);
     map.world?.update(view.camera);
+    if (weather) cockpit.setLight(weather.update(dt, view.camera, flying));
     if (inside && dive < 1) mirrors.update(dt, view.renderer, view.scene, cockpit.camera, pos, quat, cockpit.lift, map.world?.quality < 0.7);
     view.renderer.render(view.scene, view.camera);
     if (inside) cockpit.draw(view.renderer);

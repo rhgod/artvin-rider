@@ -145,6 +145,8 @@ export function createCockpit() {
       worldCamera.quaternion.copy(quat).multiply(camera.quaternion);
       worldCamera.fov = camera.fov; worldCamera.updateProjectionMatrix();
     },
+    /** Kapalı havada araç içi de loşlaşır */
+    setLight(f) { sky.intensity = 2.4 * f.sky; sun.intensity = 1.5 * f.sun; },
     draw(renderer) {
       renderer.autoClear = false; renderer.clearDepth(); renderer.render(scene, camera); renderer.autoClear = true;
     },

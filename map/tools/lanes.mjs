@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import { toXZ, toLL } from './geo.mjs';
 import { VILLAGE } from './config.mjs';
 import { PATHS } from './seyir.mjs';
-const f = new URL('../data-src/lanes.json', import.meta.url), hyp = Math.hypot;
+// data-src/lanes.json yoksa daha önce üretilmiş köy yolları (lanes-yavuzkoy.json) kullanılır
+const own = new URL('../data-src/lanes.json', import.meta.url), f = fs.existsSync(own) ? own : new URL('./lanes-yavuzkoy.json', import.meta.url), hyp = Math.hypot;
 export function addLanes(osm) {
-  if (!fs.existsSync(f)) return; const [cx, cz] = toXZ(...VILLAGE.center), raw = JSON.parse(fs.readFileSync(f)).map(l => l.map(p => toXZ(p[1], p[0]))).filter(l => l.every(p => hyp(p[0] - cx, p[1] - cz) < VILLAGE.r));
+  const [cx, cz] = toXZ(...VILLAGE.center), raw = JSON.parse(fs.readFileSync(f)).map(l => l.map(p => toXZ(p[1], p[0]))).filter(l => l.every(p => hyp(p[0] - cx, p[1] - cz) < VILLAGE.r));
   const ways = osm.filter(e => e.tags?.highway); let id = -1;
   const xy = w => w.geometry.map(g => toXZ(g.lat, g.lon));
   const segs = ways.flatMap(w => { const q = xy(w); return q.slice(1).map((b, i) => ({ w, a: q[i], b })); }).filter(s => hyp(s.a[0] - cx, s.a[1] - cz) < VILLAGE.r + 500);

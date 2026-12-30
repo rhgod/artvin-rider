@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { BBOX, toXZ, dem, cover } from './geo.mjs';
-const [X0, Z1] = toXZ(BBOX[0], BBOX[1]), [X1, Z0] = toXZ(BBOX[2], BBOX[3]), M = 11; // metre / piksel
+const [X0, Z1] = toXZ(BBOX[0], BBOX[1]), [X1, Z0] = toXZ(BBOX[2], BBOX[3]), M = 18; // metre / piksel
 const W = Math.floor((X1 - X0) / M), H = Math.floor((Z1 - Z0) / M), hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 // Kâğıt harita tonları: orman yeşil, çayır açık, kayalık gri; yükseldikçe solar
 const TONE = { 10: '#a9c295', 20: '#bccb9f', 30: '#d3d9ae', 40: '#e2dfac', 50: '#dcd5c5', 60: '#d5cdbd', 80: '#9fc3cf' }, base = Object.fromEntries(Object.entries(TONE).map(([k, v]) => [k, hex(v)])), snow = hex('#f1ede2');

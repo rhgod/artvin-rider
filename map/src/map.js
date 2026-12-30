@@ -54,6 +54,12 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
     const m = new THREE.Mesh(g, new THREE.MeshPhongMaterial({ color: PALETTE.water.stream ?? '#6f9a97', shininess: 70, specular: 0x445555, flatShading: true, side: THREE.DoubleSide })); m.name = 'dereler'; m.receiveShadow = true; group.add(m);
   }
 
+  // --- Baraj gölleri: kıyı çokgeni su kotunda düz yüzey ---
+  for (const r of meta.reservoirs ?? []) {
+    const mat = new THREE.MeshPhongMaterial({ color: PALETTE.water.stream ?? '#6f9a97', shininess: 60, specular: 0x334444, side: THREE.DoubleSide });
+    for (const ring of r.rings) { const g = new THREE.ShapeGeometry(new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x, z)))); g.rotateX(Math.PI / 2); const m = new THREE.Mesh(g, mat); m.position.y = r.y; m.name = r.name; group.add(m); }
+  }
+
   // --- Yol çizgileri ---
   {
     const white = [], gold = []; let p; const quad = (a, b, off, w) => { const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, q = (s, o) => { const x = s[0] + nx * o, z = s[2] + nz * o; return [x, (hit(x, z)?.y ?? s[1]) + .05, z]; }; const [A, B, C, D] = [q(a, off - w), q(a, off + w), q(b, off + w), q(b, off - w)]; if (Math.max(...[A, B, C, D].map(v => Math.abs(v[1] - a[1]))) > 2) return; p.push(...A, ...B, ...C, ...A, ...C, ...D); };
@@ -188,7 +194,7 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
     roadside,
     group, meta, bin, base, routes: meta.routes, roads: meta.roads, groundAt, heightAt, put, hit,
     toLatLon, fromLatLon,
-    colliders: data.colliders, track: id => createTrack(data, id),
+    colliders: data.colliders, track: (id, reverse) => createTrack(data, id, reverse),
     /** Rota başlangıcı: konum + bakış açısı (rotation.y, ileri = +Z). */
     spawn(id = 'savsat') { const p = meta.routes.find(r => r.id === id).points, a = p[4], b = p[7]; return { position: [a[0], a[1] + .6, a[2]], heading: Math.atan2(b[0] - a[0], b[2] - a[2]) }; },
     /** Her karede çağır: uzaktaki ağaçları gizler. */

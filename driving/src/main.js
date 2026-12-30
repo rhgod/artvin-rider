@@ -26,14 +26,14 @@ const params = new URLSearchParams(location.search);
 const clock = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 
 async function boot() {
-  const wanted = params.get('harita') ?? 'test';
+  const wanted = params.get('harita') ?? (MAPS.savsat ? 'savsat' : 'test');
   if (MAPS[wanted]) $('menu-text').textContent = MAPS[wanted].intro;
   const [map] = await Promise.all([loadMap(wanted), RAPIER.init()]);
   $('menu-text').textContent = map.intro;
-  const BEST = `artvin-rider-best-${map.id}`;
+  const BEST = `artvin-rider-best-${map.id}${map.record ?? ''}`;
   $('maps').hidden = Object.keys(MAPS).length < 2;
   $('maps').append(...Object.entries(MAPS).map(([id, m]) => {
-    const a = document.createElement('a'); a.textContent = m.name; a.href = id === 'test' ? './' : `?harita=${id}`;
+    const a = document.createElement('a'); a.textContent = m.name; a.href = `?harita=${id}`;
     if (id === map.id) a.setAttribute('aria-current', 'true');
     return a;
   }));

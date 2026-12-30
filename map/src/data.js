@@ -35,7 +35,8 @@ export function createMapData(meta, bin) {
   }
   const deck = (x, z) => span(x, z)?.y ?? null;
   function span(x, z) {
-    for (const r of bridges) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], dx = b[0] - a[0], dz = b[2] - a[2], L = dx * dx + dz * dz, t = ((x - a[0]) * dx + (z - a[2]) * dz) / L; if (t >= 0 && t <= 1 && Math.abs((x - a[0]) * dz - (z - a[2]) * dx) / Math.sqrt(L) <= r.half) return { y: a[1] + (b[1] - a[1]) * t, surface: r.surface, road: true }; }
+    for (const r of bridges) for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], dx = b[0] - a[0], dz = b[2] - a[2], L = dx * dx + dz * dz, t = ((x - a[0]) * dx + (z - a[2]) * dz) / L, e = 1.2 / Math.sqrt(L); // e: virajlı köprüde parçalar arasında boşluk kalmasın
+      if (t >= (i > 1 ? -e : 0) && t <= (i < r.pts.length - 1 ? 1 + e : 1) && Math.abs((x - a[0]) * dz - (z - a[2]) * dx) / Math.sqrt(L) <= r.half) return { y: a[1] + (b[1] - a[1]) * t, surface: r.surface, road: true }; }
     return null;
   }
   /** Zemin: { y, surface }. yMax verilirse köprünün altındayken arazi döner. */

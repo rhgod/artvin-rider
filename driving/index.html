@@ -11,7 +11,7 @@
 <body>
   <canvas id="game"></canvas>
   <div id="hud" hidden>
-    <div id="run"><b id="time">0:00.0</b><span id="falls">Düşüş: 0</span><div id="climb"><i id="climb-fill"></i></div><span id="climb-text"></span></div>
+    <div id="run"><b id="time">0:00.0</b><span id="falls">Düşüş: 0</span><div id="climb"><i id="climb-fill"></i></div><span id="climb-text"></span><span id="weather" hidden></span></div>
     <div id="gauge"><b id="speed">0</b><span>km/sa</span><div id="revs"><strong id="gear">1</strong><u><i id="rev"></i></u></div><em id="surface"></em></div>
     <p id="notice" role="status"></p>
     <p id="tip" role="status" hidden></p>
@@ -34,6 +34,7 @@
   <main id="menu" class="loading">
     <h1>Artvin Rider</h1>
     <p id="menu-text">Yol dar, uçurum derin. Düşmeden yaylaya çık.</p>
+    <p id="weather-line" hidden><span></span> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Veri: Open-Meteo.com</a></p>
     <div id="menu-body">
       <nav id="maps" aria-label="Harita" hidden></nav>
       <section id="garage">

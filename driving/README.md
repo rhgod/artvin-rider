@@ -20,6 +20,10 @@ Fizikte iki sürüş yardımı var, ikisi de fren yapmaz: virajda önden kaçın
 
 Menü `index.html` + `src/menu.js`: girişte ve molada (Esc, P, "Menü") aynı panel, sekmeleri Araç, Sürüş, Karakter, Yardım. Yalnız molada görünen düğmeler `in-rest` sınıfını taşır. İlk sürüşün ipuçları `src/tips.js`; yeniden görmek için tarayıcıda `artvin-rider-tips-v1` kaydını sil. Renk ve ölçüler `src/style.css` başında.
 
+## Hava durumu
+
+Gerçek haritada oyun, açılışta ve 15 dakikada bir Artvin merkezin havasını [Open-Meteo](https://open-meteo.com/)'dan alır (ücretsiz, anahtarsız, ticari olmayan kullanım, CC BY 4.0; kaynak bağlantısı menüde). Alınamazsa açık havayla açılır. Yalnız görüntü değişir, yol tutuşu değil. Denemek için adrese `?hava=acik|bulutlu|kapali|sis|yagmur|saganak|kar` ekle. Veri `src/weather.js`, görünüm `src/weather-view.js`.
+
 ## Dosyalar
 
 | Dosya | Görevi |

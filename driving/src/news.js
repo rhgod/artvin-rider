@@ -2,6 +2,10 @@
 import './news.css';
 
 export const RELEASES = [
+  { version: '0.10', news: [
+    ['Telefon', 'Arabadan inip Q’ya bas (dokunmatikte “Telefon”). Ana ekranda kamera ve arama var.'],
+    ['Selfie ve fotoğraf', 'Ön ya da arka kamerayla çek; resim iner, izin verirsen panoya da kopyalanır.'],
+  ] },
   { version: '0.9', news: [
     ['Artvin’den Şavşat’a', 'Yol artık Artvin merkezden başlıyor: 72 km, gerçek harita.'],
     ['Canlı hava', 'Artvin’de o an hava nasılsa oyunda da öyle. İstersen menüden kendin seç.'],

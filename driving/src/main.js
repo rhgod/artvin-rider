@@ -20,6 +20,7 @@ import { createNews, VERSION } from './news.js';
 import { createWeatherPicker } from './weather-picker.js';
 import { createTuning } from './tuning.js';
 import { createOnFoot } from './foot/on-foot.js';
+import { createPhone } from './foot/phone.js';
 import { createFeedback } from './feedback/form.js';
 import { STYLES } from './styles.js';
 import { autopilot } from './autopilot.js';
@@ -68,6 +69,14 @@ async function boot() {
   const read = createInput((act) => {
     if (feedback.open || news.open) return;
     if (act === 'news') return news.show();
+    if (phone.open) { // telefon elindeyken tuşlar onun; başka bir şey açılacaksa önce telefon kapanır
+      if (act === 'jump') return phone.shoot();
+      if (act === 'camera' && phone.app === 'camera') return phone.flip();
+      if (act === 'back') return phone.back();
+      if (act === 'photo' || act === 'foot') return phone.close();
+      if (act === 'reset' || act.startsWith('style') || act === 'restart' || act === 'home') return;
+      if (act !== 'mute' && act !== 'full' && !(act === 'camera' && phone.app !== 'camera')) phone.close();
+    }
     if (act === 'back') return back();
     if (act === 'menu') { if (!started) { if (!playing) start(); } else if (!flying && !ui?.open) { audio.toggle(false); setResting(!resting); } }
     if (act === 'full') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
@@ -87,6 +96,7 @@ async function boot() {
     if (act === 'fly' && fly) setFly(!flying);
     if (act === 'foot' && !flying && !ui?.open) toggleFoot();
     if (act === 'jump' && !flying && !ui?.open) foot.jump();
+    if (act === 'photo' && !flying && !ui?.open) phone.start();
     if (act === 'reset' && sim.state !== 'finished' && !foot.moving) { if (foot.on) foot.toCar(); else sim.respawn(true); }
     if (act === 'camera') notice(foot.on ? foot.zoom() : chase.next(), 1);
   });
@@ -109,6 +119,8 @@ async function boot() {
   // Arabadan inip yürüme: foot/
   const foot = createOnFoot({ RAPIER, sim, track, view, world: map.world, sound, notice, canvas: $('game'), waterLevel: map.waterLevel, allowed: () => playing && !resting && !flying && !ui?.open && !feedback.open, act: () => toggleFoot(),
     seated: () => { read.release(); chase.snap(); glide.from(view.camera); toggleLabel(); } });
+  // Karakterin telefonu (foot/phone.js). Fotoğraf kamerası kapanınca görünüm omuz arkasına yumuşak döner
+  const phone = createPhone({ view, foot, sound, track, world: map.world, canvas: $('game'), notice, onCameraClose: () => { read.release(); glide.from(view.camera); } });
   function toggleFoot() { if (!foot.toggle()) return; read.release(); toggleLabel(); }
   // Arabaya binince kamera yayadan araca yumuşak geçer
   const glide = { t: 1, p: new Vector3(), q: new Quaternion(), from(c) { this.t = 0; this.p.copy(c.position); this.q.copy(c.quaternion); }, apply(c, dt) {
@@ -271,8 +283,10 @@ async function boot() {
     const was = inside; inside = chase.driver && playing && !resting && !sim.falling && !flying && !foot.on;
     car.visible = !inside; if (inside !== was) head.reset(); moveScreen(dt);
     const showing = (!playing || resting) && !flying;
+    if (phone.open && (showing || flying || ui?.open || feedback.open)) phone.close();
     if (view.camera.view?.enabled && !showing) view.camera.clearViewOffset();
     foot.frame(dt, acc / DT, { menu: showing, playing });
+    phone.update(dt);
     if (showing) {
       const who = foot.person.group, person = menu.tab === 'person' && who.visible; // Karakter sekmesinde kamera ona yaklaşır
       if (person) chase.showcase(dt, { x: who.position.x, y: who.position.y + 0.85, z: who.position.z }, who.rotation.y, 0.62);
@@ -282,7 +296,7 @@ async function boot() {
     else if (inside) { const r = screen.radio?.state; cockpit.setScreen(r?.playing ? r.song.title : ''); head.update(dt, v.speed); cockpit.update(dt, v, v.steer, pos, quat, view.camera, head, dive); chase.snap(); glide.t = 1;
       if (near && dive === 1) { if (!docked) { docked = true; screen.open(); panel.classList.add('at-dash'); } placeScreen(); } }
     else if (flying) { if (!feedback.open) fly.update(dt); }
-    else if (foot.on) foot.camera(dt);
+    else if (foot.on) { foot.camera(dt); if (phone.app === 'camera') phone.look(); else glide.apply(view.camera, dt); }
     else { chase.update(dt, pos, quat, v.body.linvel(), sim.falling > 0, sim.index); glide.apply(view.camera, dt); }
     const lit = flying ? view.camera.position : foot.on ? foot.pos : pos;
     view.sun.target.position.copy(lit); view.sun.position.copy(lit).add({ x: -70, y: 110, z: -60 });
@@ -310,12 +324,12 @@ async function boot() {
     map.world?.update(view.camera);
     if (weather) cockpit.setLight(weather.update(dt, view.camera, flying));
     if (inside && dive < 1) mirrors.update(dt, view.renderer, view.scene, cockpit.camera, pos, quat, cockpit.lift, map.world?.quality < 0.7);
-    view.renderer.render(view.scene, view.camera);
+    if (!phone.render()) view.renderer.render(view.scene, view.camera);
     if (inside) cockpit.draw(view.renderer);
     feedback.capture();
     requestAnimationFrame(frame);
   }
-  if (params.has('auto') || params.has('dev')) window.artvin = { map, get ui() { return ui; }, menu, cockpit, mirrors, head, foot, garage, chase, feedback, sim, view, track, start };
+  if (params.has('auto') || params.has('dev')) window.artvin = { map, get ui() { return ui; }, menu, cockpit, mirrors, head, foot, phone, garage, chase, feedback, sim, view, track, start };
   requestAnimationFrame(frame);
 }
 

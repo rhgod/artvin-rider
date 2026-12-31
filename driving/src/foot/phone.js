@@ -1,37 +1,27 @@
 // Karakterin telefonu: arabadan inip Q'ya basınca sağ altta ana ekran çıkar; uygulamalar oradan açılır.
-// Kamera uygulamasında görünüm karakterin gözüne geçer ve iki kez çizilir: arkaya dünya, telefonun ekranına o kameranın gördüğü.
+// Kamera uygulamasında bütün ekran telefonun ekranıdır: telefonun kamerasının gördüğü çizilir, düğmeler üstünde durur.
 // Yeni uygulama: phone-call.js gibi bir dosya yaz ({ id, name, color, icon, root, pose, back, close, update }) ve APPS listesine ekle.
 import * as THREE from 'three';
-import { OUTFITS } from './person.js';
 import { createCallApp } from './phone-call.js';
 import './phone.css';
 
 const RAISE = 0.4, DIVE = 0.35; // önce kol kalkar, sonra kamera karakterin gözüne geçer (sn)
-const FOV = { dik: { on: 56, arka: 62 }, yatay: { on: 44, arka: 48 } };
+const FOV = { on: 50, arka: 55 }; // yatay ekranda düşey görüş açısı; dik ekranda yanlar daralmasın diye büyür
 const ZOOMS = { on: [1, 1.4, 0.8], arka: [1, 2, 4, 0.6] };
-const SIZE = { dik: [1200, 1600], yatay: [1600, 1200] }; // kaydedilen fotoğraf (px)
+const LONG = 1920; // kaydedilen fotoğrafın uzun kenarı (px); oranı ekranınki
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (t) => t * t * (3 - 2 * t);
 const icon = (d) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const CAMERA = 'M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z';
 const FLIP = 'M4 12a8 8 0 0 1 13.7-5.6M18 2v5h-5M20 12a8 8 0 0 1-13.7 5.6M6 22v-5h5';
-const TURN = 'M9 3h11v11H9zM4 10v11h11';
-// Alçak poligonlu el, sağ el için; sol el aynalanır. palm: telefonun arkasında, thumb: önünde
-const HAND = {
-  palm: '<polygon class="sleeve" points="70,200 150,128 200,150 200,200"/><polygon class="skin2" points="28,96 70,70 112,78 158,132 150,150 92,196 62,176"/><polygon class="skin" points="6,62 30,52 78,74 70,94 24,84"/><polygon class="skin" points="4,98 24,88 72,104 66,124 20,118"/><polygon class="skin" points="12,130 30,122 74,134 70,152 30,148"/>',
-  thumb: '<polygon class="skin" points="128,170 82,116 46,104 40,120 58,136 80,148 108,188"/><polygon class="skin2" points="46,104 58,101 72,110 62,118"/>',
-};
-
 export function createPhone({ view, foot, sound, track, world, canvas, notice, onCameraClose = () => {} }) {
   const APPS = [createCallApp({ sound })]; // kamera ayrı: tam ekrana geçer
   const root = document.createElement('div'); root.id = 'phone'; root.hidden = true;
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Telefon');
-  const hand = (cls, side, part) => `<svg class="hand ${cls} ${side}" viewBox="0 0 200 200" aria-hidden="true">${HAND[part]}</svg>`;
-  root.innerHTML = `<div id="phone-body">${hand('back', 'right', 'palm')}${hand('back', 'left', 'palm')}
-    <div id="phone-screen">
-      <div class="bar top"><button type="button" data-phone="home" aria-label="Ana ekrana dön">‹</button><b></b><button type="button" data-phone="turn" aria-label="Telefonu çevir">${icon(TURN)}</button></div>
-      <div id="phone-view"><i></i><p role="status"></p><button type="button" data-phone="zoom" aria-label="Yakınlaştır">1×</button></div>
-      <div class="bar bottom"><button type="button" data-phone="save" aria-label="Son fotoğrafı yeniden indir" disabled></button><button type="button" data-phone="shoot" aria-label="Fotoğraf çek"></button><button type="button" data-phone="flip" aria-label="Ön ya da arka kamera">${icon(FLIP)}</button></div>
-    </div>${hand('front', 'right', 'thumb')}${hand('front', 'left', 'thumb')}</div>
+  root.innerHTML = `<div id="phone-view"><i></i></div>
+    <div class="bar top"><button type="button" data-phone="home" aria-label="Ana ekrana dön">‹</button><b></b><span></span></div>
+    <p role="status"></p>
+    <button type="button" data-phone="zoom" aria-label="Yakınlaştır">1×</button>
+    <div class="bar bottom"><button type="button" data-phone="save" aria-label="Son fotoğrafı yeniden indir" disabled></button><button type="button" data-phone="shoot" aria-label="Fotoğraf çek"></button><button type="button" data-phone="flip" aria-label="Ön ya da arka kamera">${icon(FLIP)}</button></div>
     <p id="phone-help"></p>`;
   document.body.append(root);
   // Ana ekran ve uygulamalar: sağ altta duran telefon
@@ -52,15 +42,15 @@ export function createPhone({ view, foot, sound, track, world, canvas, notice, o
   pocket.querySelector('[data-nav=back]').addEventListener('click', (e) => { e.currentTarget.blur(); api.back(); });
   pocket.querySelector('[data-nav=close]').addEventListener('click', (e) => { e.currentTarget.blur(); api.close(); });
 
-  const q = (s) => root.querySelector(s), screen = q('#phone-view'), status = screen.querySelector('p'), title = q('.top b'), zoomBtn = q('[data-phone=zoom]'), thumb = q('[data-phone=save]');
+  const q = (s) => root.querySelector(s), screen = q('#phone-view'), status = q('[role=status]'), title = q('.top b'), zoomBtn = q('[data-phone=zoom]'), thumb = q('[data-phone=save]');
 
   const button = document.createElement('button'); button.type = 'button'; button.id = 'photo-act';
   button.innerHTML = `${icon('M8 3h8v18H8zM11 18h2')}<span>Telefon</span><kbd>Q</kbd>`; document.getElementById('buttons').append(button);
 
   const cam = new THREE.PerspectiveCamera(56, 0.75, 0.3, view.camera.far);
-  const face = new THREE.Vector3(), dir = new THREE.Vector3(), aim = new THREE.Vector3(), lens = new THREE.Vector3(), eyes = new THREE.Vector3(), at = new THREE.Vector3();
-  const from = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 60 };
-  let open = false, app = 'home', minute = -1, t = 0, mode = 'on', shape = 'dik', zoom = 0, pitch = 0, last = null, said = 0, drag = null, hiss = null;
+  const face = new THREE.Vector3(), dir = new THREE.Vector3(), aim = new THREE.Vector3(), lens = new THREE.Vector3(), at = new THREE.Vector3();
+  const to = new THREE.Quaternion(), was = new THREE.Vector3();
+  let open = false, app = 'home', minute = -1, t = 0, mode = 'on', zoom = 0, pitch = 0, last = null, said = 0, drag = null, hiss = null;
   const ready = () => app === 'camera' && t >= RAISE + DIVE;
   const current = () => APPS.find((a) => a.id === app);
 
@@ -74,21 +64,13 @@ export function createPhone({ view, foot, sound, track, world, canvas, notice, o
   /** Kamera görünümünü kapatır; omuz arkası kamerasına yumuşak dönülür */
   function leaveCamera() {
     if (app !== 'camera') return;
-    root.hidden = true; root.classList.remove('up', 'live'); document.body.classList.remove('lens'); drag = null; onCameraClose();
+    root.hidden = true; document.body.classList.remove('lens'); drag = null; onCameraClose();
   }
 
   function labels() {
     title.textContent = mode === 'on' ? 'Ön kamera' : 'Arka kamera';
     zoomBtn.textContent = `${String(ZOOMS[mode][zoom]).replace('.', ',')}×`;
   }
-  function layout() {
-    root.dataset.shape = shape;
-    const W = innerWidth, H = innerHeight;
-    const long = shape === 'dik' ? Math.min(H * 0.84, W * 0.8 * 2) : Math.min(W * 0.66, H * 0.8 * 2);
-    root.style.setProperty('--long', `${Math.round(long)}px`);
-  }
-  addEventListener('resize', () => { if (open) layout(); });
-
   /** Deklanşör sesi: iki kısa tık */
   function click() {
     const out = sound.effects; if (!out) return;
@@ -107,9 +89,9 @@ export function createPhone({ view, foot, sound, track, world, canvas, notice, o
   /** Fotoğraf: dünya bir an tam boyda çizilip kopyalanır, sonra ekran eski boyuna döner. Tuşa basıldığı anda çalışmalı (pano izni için). */
   function shoot() {
     if (!open || !ready()) return;
-    const r = view.renderer, [w, h] = SIZE[shape], ratio = r.getPixelRatio();
+    const r = view.renderer, k = LONG / Math.max(innerWidth, innerHeight), w = Math.round(innerWidth * k), h = Math.round(innerHeight * k), ratio = r.getPixelRatio();
     r.setPixelRatio(1); r.setSize(w, h, false);
-    r.render(view.scene, cam);
+    draw();
     const shot = document.createElement('canvas'); shot.width = w; shot.height = h; shot.getContext('2d').drawImage(canvas, 0, 0);
     r.setPixelRatio(ratio); r.setSize(innerWidth, innerHeight, false); draw();
     click(); screen.classList.remove('flash'); void screen.offsetWidth; screen.classList.add('flash');
@@ -129,7 +111,6 @@ export function createPhone({ view, foot, sound, track, world, canvas, notice, o
   function flip() { if (app !== 'camera') return; mode = mode === 'on' ? 'arka' : 'on'; zoom = 0; pitch = mode === 'on' ? 0.1 : 0; labels(); }
   const acts = {
     home: () => api.back(), shoot, flip, save: download,
-    turn: () => { shape = shape === 'dik' ? 'yatay' : 'dik'; layout(); },
     zoom: () => { zoom = (zoom + 1) % ZOOMS[mode].length; labels(); },
   };
   for (const b of root.querySelectorAll('[data-phone]')) b.addEventListener('click', () => { b.blur(); acts[b.dataset.phone](); });
@@ -148,14 +129,10 @@ export function createPhone({ view, foot, sound, track, world, canvas, notice, o
   addEventListener('blur', () => { drag = null; });
   root.addEventListener('wheel', (e) => { e.preventDefault(); if (e.deltaY) acts.zoom(); }, { passive: false });
 
-  /** Arkadaki görüntü tam ekran, telefonun ekranı onun üstüne kendi kamerasıyla çizilir. */
+  /** Telefonun kamerasının gördüğü; arka kamerada karakter karede olmaz */
   function draw() {
-    const r = view.renderer, who = foot.person, box = screen.getBoundingClientRect(), base = canvas.getBoundingClientRect();
-    who.group.visible = false; r.render(view.scene, view.camera); // oyuncu kendini dışarıdan görmez
-    who.group.visible = mode === 'on';
-    r.setScissorTest(true); r.setViewport(box.left, base.bottom - box.bottom, box.width, box.height); r.setScissor(box.left, base.bottom - box.bottom, box.width, box.height);
-    r.render(view.scene, cam);
-    r.setScissorTest(false); r.setViewport(0, 0, innerWidth, innerHeight); who.group.visible = true;
+    const who = foot.person.group, shown = who.visible;
+    who.visible = shown && mode === 'on'; view.renderer.render(view.scene, cam); who.visible = shown;
   }
 
   const api = {
@@ -173,9 +150,7 @@ export function createPhone({ view, foot, sound, track, world, canvas, notice, o
       if (!api.start() || app === 'camera') return;
       show('camera'); pocket.hidden = true; document.body.classList.add('lens');
       t = 0; mode = 'on'; zoom = 0; pitch = 0.1; drag = null; said = 0; status.textContent = '';
-      shape = innerWidth > innerHeight ? 'yatay' : 'dik'; layout(); labels();
-      // Eller karakterin ten rengiyle, kol kıyafetiyle
-      const o = OUTFITS[foot.person.outfit]; root.style.setProperty('--sleeve', o.top);
+      labels();
       q('#phone-help').textContent = document.body.classList.contains('touch') ? 'Sürükleyerek açını ayarla' : 'Boşluk: çek · C: ön/arka kamera · Sürükle: açını ayarla · Q: kapat';
     },
     /** Bir adım geri: görüşmeden rehbere, uygulamadan ana ekrana, ana ekrandan dışarı */
@@ -213,28 +188,24 @@ export function createPhone({ view, foot, sound, track, world, canvas, notice, o
         const floor = world ? world.hit(lens.x, lens.z)?.y : track.terrainHeight(lens.x, lens.z);
         if (floor != null && p.y > floor - 2) lens.y = Math.max(lens.y, floor + 0.2);
         aim.set(lens.x - fz * 0.22, lens.y - 0.3, lens.z + fx * 0.22); /* kol karenin köşesinden çıksın */ at.set(face.x, face.y - 0.09, face.z);
-        eyes.copy(face); cam.position.copy(lens); cam.lookAt(at);
+        cam.position.copy(lens); cam.lookAt(at);
       } else {
-        eyes.set(p.x + fx * 0.12, p.y + 1.62, p.z + fz * 0.12);
-        lens.copy(eyes).addScaledVector(dir, 0.3); aim.copy(lens); aim.y -= 0.12;
+        lens.set(p.x + fx * 0.12, p.y + 1.62, p.z + fz * 0.12).addScaledVector(dir, 0.3); aim.copy(lens); aim.y -= 0.12;
         cam.position.copy(lens); cam.lookAt(at.copy(lens).add(dir));
       }
       who.pose(null); who.aim(aim, k, mode === 'on' ? lens : null);
-      const [w, h] = SIZE[shape];
-      cam.aspect = w / h; cam.fov = (2 * Math.atan(Math.tan((FOV[shape][mode] * Math.PI) / 360) / ZOOMS[mode][zoom]) * 180) / Math.PI; cam.updateProjectionMatrix();
-      if (t > RAISE && root.hidden) { root.hidden = false; void root.offsetWidth; root.classList.add('up'); }
-      if (ready()) root.classList.add('live');
+      cam.aspect = innerWidth / innerHeight;
+      const half = Math.tan((FOV[mode] * Math.PI) / 360) * Math.min(1.7, Math.max(1, 1.2 / cam.aspect)); // dik ekranda da yüz ve omuzlar sığsın
+      cam.fov = (2 * Math.atan(half / ZOOMS[mode][zoom]) * 180) / Math.PI; cam.updateProjectionMatrix();
+      if (ready() && root.hidden) root.hidden = false;
       if (said > 0 && (said -= dt) <= 0) status.textContent = '';
     },
-    /** Oyuncunun kamerası: üçüncü kişiden karakterin gözüne. foot.camera'dan sonra çağrılır. */
-    look(dt) {
-      const c = view.camera;
+    /** Oyuncunun kamerası: üçüncü kişiden telefonun merceğine. foot.camera'dan sonra çağrılır. */
+    look() {
       if (app !== 'camera' || t < RAISE) return; // kol kalkarken dışarıdan bakılır
-      const k = ease(clamp((t - RAISE) / DIVE, 0, 1));
-      from.p.copy(c.position); from.q.copy(c.quaternion);
-      c.position.copy(eyes); c.lookAt(mode === 'on' ? lens : at); const to = c.quaternion.clone();
-      c.position.lerpVectors(from.p, eyes, k); c.quaternion.slerpQuaternions(from.q, to, k);
-      c.fov += (66 - c.fov) * k; c.updateProjectionMatrix();
+      const c = view.camera, k = ease(clamp((t - RAISE) / DIVE, 0, 1));
+      was.copy(c.position); c.position.lerpVectors(was, cam.position, k); to.copy(cam.quaternion); c.quaternion.slerp(to, k);
+      c.fov += (cam.fov - c.fov) * k; c.updateProjectionMatrix();
     },
     /** true: çizimi telefon yaptı */
     render() { if (!open || !ready()) return false; draw(); return true; },

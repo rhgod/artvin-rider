@@ -28,43 +28,28 @@ body.lens :is(#hud, #map-ui, #touch) { display: none !important; }
 #pocket .talk button::after { content: 'Kapat'; }
 @media (max-height: 520px) { #pocket { width: 204px; bottom: calc(var(--sb) + 6px); border-width: 6px; border-radius: 24px; height: calc(100dvh - 12px); } #pocket .clock { margin: 4px 0 10px; font-size: 30px; } #pocket .talk i { width: 46px; height: 46px; font-size: 20px; } }
 
-#phone { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; touch-action: none; font-family: inherit; }
-#phone-body { --short: calc(var(--long) / 2); position: relative; transform: translateY(100vh) rotate(6deg); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.3, 1); }
-#phone.up #phone-body { transform: none; }
-[data-shape=dik] #phone-body { width: var(--short); height: var(--long); }
-[data-shape=yatay] #phone-body { width: var(--long); height: var(--short); }
-#phone-screen { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; border: 9px solid #101114; border-radius: 34px; box-shadow: 0 0 0 2px #5b5e66, 0 24px 60px #0008; overflow: hidden; }
-[data-shape=yatay] #phone-screen { flex-direction: row-reverse; }
-#phone .bar { display: flex; align-items: center; justify-content: space-between; background: #000; color: #fff; }
-[data-shape=dik] .bar { padding: 0 16px; } [data-shape=dik] .bar.top { flex: 0 0 9%; } [data-shape=dik] .bar.bottom { flex: 1; }
-[data-shape=yatay] .bar { flex-direction: column; padding: 12px 0; } [data-shape=yatay] .bar.top { flex: 1; } [data-shape=yatay] .bar.bottom { flex: 0 0 18%; flex-direction: column-reverse; }
-#phone b { font-size: 14px; } [data-shape=yatay] .bar b { writing-mode: vertical-rl; }
-/* Görüntü alanı saydam: altındaki tuvalde telefonun kamerası çizilir. Fotoğrafla aynı oran (3:4) */
-#phone-view { position: relative; flex: none; }
-[data-shape=dik] #phone-view { width: 100%; aspect-ratio: 3 / 4; }
-[data-shape=yatay] #phone-view { height: 100%; aspect-ratio: 4 / 3; }
-#phone-view i { position: absolute; inset: 0; background: #000; transition: opacity 0.25s; } #phone.live #phone-view i { opacity: 0; }
-#phone-view.flash::after { content: ''; position: absolute; inset: 0; background: #fff; animation: flash 0.45s ease-out forwards; pointer-events: none; }
+/* Kamera: bütün ekran telefonun ekranı. Görüntü tuvalde, düğmeler üstünde */
+#phone { position: fixed; inset: 0; z-index: 30; color: #fff; touch-action: none; }
+#phone-view { position: absolute; inset: 0; pointer-events: none; }
+#phone-view i { display: none; }
+#phone-view.flash::after { content: ''; position: absolute; inset: 0; background: #fff; animation: flash 0.45s ease-out forwards; }
 @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
-#phone-view p { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: max-content; max-width: 92%; margin: 0; padding: 6px 12px; text-align: center; font-size: 14px; color: #fff; background: #000b; border-radius: 99px; }
-#phone-view p:empty { display: none; }
-#phone button { display: grid; place-items: center; min-width: 40px; min-height: 40px; padding: 0; color: #fff; background: #ffffff1f; border: 0; border-radius: 50%; font-weight: 700; }
+#phone .bar { position: absolute; display: flex; align-items: center; justify-content: space-between; }
+#phone .bar.top { left: 0; right: 0; top: 0; padding: calc(var(--st) + 14px) calc(var(--sr) + 16px) 24px calc(var(--sl) + 16px); background: linear-gradient(#0008, #0000); }
+#phone .bar.top span { width: 44px; } #phone b { font-size: 15px; text-shadow: 0 1px 3px #000; }
+#phone .bar.bottom { left: 0; right: 0; bottom: 0; justify-content: center; gap: 44px; padding: 26px 16px calc(var(--sb) + 26px); background: linear-gradient(#0000, #0008); }
+#phone > p[role=status] { position: absolute; left: 50%; top: calc(var(--st) + 66px); transform: translateX(-50%); width: max-content; max-width: 90vw; margin: 0; padding: 7px 14px; text-align: center; font-size: 14px; background: #000b; border-radius: 99px; }
+#phone > p[role=status]:empty { display: none; }
+#phone button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; font-family: inherit; font-weight: 700; color: #fff; background: #0007; border: 0; border-radius: 50%; cursor: pointer; }
 #phone button:focus-visible { outline: 3px solid var(--red); }
-#phone-view [data-phone=zoom] { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 1; background: #0009; font-size: 14px; }
-#phone [data-phone=shoot] { width: 62px; height: 62px; background: #fff; border: 4px solid #000; box-shadow: 0 0 0 3px #fff; }
+#phone [data-phone=zoom] { position: absolute; left: 50%; bottom: calc(var(--sb) + 128px); transform: translateX(-50%); font-size: 14px; }
+#phone [data-phone=shoot] { width: 70px; height: 70px; background: #fff; border: 4px solid #000; box-shadow: 0 0 0 3px #fff; }
 #phone [data-phone=shoot]:active { background: #bbb; }
-#phone [data-phone=save], #phone [data-phone=flip] { width: 46px; height: 46px; }
-#phone [data-phone=save] { border-radius: 10px; background-size: cover; background-position: center; } #phone [data-phone=save]:disabled { cursor: default; }
-/* Eller */
-#phone .hand { position: absolute; width: calc(var(--long) * 0.3); height: calc(var(--long) * 0.3); pointer-events: none; overflow: visible; }
-#phone .hand.back { z-index: 0; } #phone .hand.front { z-index: 2; }
-#phone .hand .skin { fill: #d6a07f; } #phone .hand .skin2 { fill: #c88f70; } #phone .hand .sleeve { fill: var(--sleeve); }
-[data-shape=dik] .hand.back.right { right: -30%; bottom: -12%; }
-[data-shape=dik] .hand.front.right { right: -46%; bottom: -16%; }
-[data-shape=dik] .hand.left { display: none; }
-[data-shape=yatay] .hand.right { right: calc(var(--long) * -0.17); bottom: calc(var(--long) * -0.11); }
-[data-shape=yatay] .hand.left { left: calc(var(--long) * -0.17); bottom: calc(var(--long) * -0.11); transform: scaleX(-1); }
-[data-shape=yatay] .hand.front { translate: 0 calc(var(--long) * -0.015); }
-#phone-help { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); z-index: 3; width: max-content; max-width: 94vw; margin: 0; padding: 4px 12px; text-align: center; font-size: 13px; color: #fff; background: #14261cb0; border-radius: 4px; pointer-events: none; }
-@media (max-height: 520px) { #phone-help { display: none; } #phone [data-phone=shoot] { width: 52px; height: 52px; } }
-@media (max-height: 520px) { body.phone #buttons { display: none; } } /* kısa ekranda telefon düğmelerin üstüne gelmesin */
+#phone [data-phone=save], #phone [data-phone=flip] { width: 52px; height: 52px; }
+#phone [data-phone=save] { border: 2px solid #fffa; border-radius: 12px; background-size: cover; background-position: center; } #phone [data-phone=save]:disabled { cursor: default; }
+#phone-help { position: absolute; left: 50%; bottom: calc(var(--sb) + 4px); transform: translateX(-50%); width: max-content; max-width: 94vw; margin: 0; text-align: center; font-size: 12px; text-shadow: 0 1px 3px #000; pointer-events: none; }
+/* Yatay ekranda deklanşör sağda, telefonu yan tutar gibi */
+@media (orientation: landscape) {
+  #phone .bar.bottom { left: auto; top: 0; flex-direction: column-reverse; gap: 30px; padding: 16px calc(var(--sr) + 22px) 16px 30px; background: linear-gradient(90deg, #0000, #0007); }
+  #phone [data-phone=zoom] { left: auto; right: calc(var(--sr) + 134px); bottom: 50%; transform: translateY(50%); }
+}

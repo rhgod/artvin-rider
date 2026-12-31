@@ -18,11 +18,9 @@ Fizikte iki sürüş yardımı var, ikisi de fren yapmaz: virajda önden kaçın
 
 ## Arayüz
 
-Menü `index.html` + `src/menu.js`: girişte ve molada (Esc, P, "Menü") aynı panel, sekmeleri Araç, Sürüş, Karakter, Yardım. Yalnız molada görünen düğmeler `in-rest` sınıfını taşır. İlk sürüşün ipuçları `src/tips.js`; yeniden görmek için tarayıcıda `artvin-rider-tips-v1` kaydını sil. Renk ve ölçüler `src/style.css` başında.
+Menü `index.html` + `src/menu.js`: girişte ve molada (Esc, P, "Menü") aynı panel. Üstteki yol levhasında seçili yol ve kalan mesafe, altında Araç, Sürüş, Hava, Karakter, Yardım sekmeleri. Yalnız molada görünen düğmeler `#acts` içinde. Hava düğmeleri `src/weather-picker.js`, ilk sürüşün ipuçları `src/tips.js`. Renk ve ölçüler `src/style.css` başında; yazı tipi [Overpass](https://github.com/RedHatOfficial/Overpass) (OFL, `src/yazi/`).
 
-## Hava durumu
-
-Gerçek haritada oyun, açılışta ve 15 dakikada bir Artvin merkezin havasını [Open-Meteo](https://open-meteo.com/)'dan alır (ücretsiz, anahtarsız, ticari olmayan kullanım, CC BY 4.0; kaynak bağlantısı menüde). Alınamazsa açık havayla açılır. Menüdeki "Hava" kutusundan başka bir hava seçilebilir; seçim saklanmaz, oyun her açılışta canlı havayla başlar. Karda (yağarken ya da yerde dururken) zemin beyazlar, lastik iz bırakır; yağmurda toprak yollar çamur olur. Tutuş da değişir (`underfoot()`, `src/config.js`: Çamur, Karlı yol, Kar; `WEATHER_GRIP = false` kayganlığı kapatır). Zemin boyaması ve izler `src/ground.js`; yol üçgenleri haritada `zemin` niteliğiyle işaretlidir. Denemek için adrese `?hava=acik|bulutlu|kapali|sis|yagmur|saganak|kar` ekle. Veri `src/weather.js`, görünüm `src/weather-view.js`.
+**Yeni sürüm:** `src/news.js` içindeki `RELEASES` listesinin başına kayıt ekle. Sürüm numarası menüde, oyunda ve geri bildirimlerde oradan gelir; "Yenilikler" penceresi her sürümde bir kez kendiliğinden açılır.
 
 ## Dosyalar
 

@@ -16,6 +16,8 @@ import { createAudioSettings } from './audio-settings.js';
 import { createGarage, createPicker } from './garage.js';
 import { createMenu, twoStep } from './menu.js';
 import { createTips } from './tips.js';
+import { createNews, VERSION } from './news.js';
+import { createWeatherPicker } from './weather-picker.js';
 import { createTuning } from './tuning.js';
 import { createOnFoot } from './foot/on-foot.js';
 import { createPhone } from './foot/phone.js';
@@ -27,20 +29,28 @@ import { createWeatherView } from './weather-view.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+const far = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 const clock = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+
+const news = createNews(); // yükleme sürerken okunabilsin
+for (const e of document.querySelectorAll('.version')) e.textContent = `Beta ${VERSION}`;
+
+/** Levhadaki yollar: seçili olan düz ok, öteki sayfayı o yolla açan bağlantı */
+function drawSign(current) {
+  $('maps').replaceChildren(...Object.entries(MAPS).sort(([a], [b]) => (b === current) - (a === current)).map(([id, m]) => {
+    const on = id === current, row = document.createElement(on ? 'div' : 'a'), add = (tag, text) => Object.assign(row.appendChild(document.createElement(tag)), { textContent: text });
+    row.innerHTML = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${on ? 'M12 21V4M5 11l7-7 7 7' : 'M4 21v-7a4 4 0 0 1 4-4h12M14 4l6 6-6 6'}"/></svg>`;
+    if (on) row.setAttribute('aria-current', 'true'); else row.href = `?harita=${id}`;
+    add('b', m.name); if (m.road) add('em', m.road); add('span', `${String(m.km).replace('.', ',')} km`); return row;
+  }));
+}
 
 async function boot() {
   const wanted = params.get('harita') ?? (MAPS.savsat ? 'savsat' : 'test');
-  if (MAPS[wanted]) $('menu-text').textContent = MAPS[wanted].intro;
+  if (MAPS[wanted]) { drawSign(wanted); $('menu-text').textContent = MAPS[wanted].intro; }
   const [map] = await Promise.all([loadMap(wanted), RAPIER.init()]);
-  $('menu-text').textContent = map.intro;
+  drawSign(map.id);
   const BEST = `artvin-rider-best-${map.id}${map.record ?? ''}`;
-  $('maps').hidden = Object.keys(MAPS).length < 2;
-  $('maps').append(...Object.entries(MAPS).map(([id, m]) => {
-    const a = document.createElement('a'); a.textContent = m.name; a.href = `?harita=${id}`;
-    if (id === map.id) a.setAttribute('aria-current', 'true');
-    return a;
-  }));
   const garage = createGarage((what) => {
     sim.applySetup(garage.setup());
     if (what === 'car') { view.setCar(garage.car); sound.setCar(garage.car); cockpit.setCar(garage.car); if (foot.on) foot.toCar(); else { sim.respawn(); chase.snap(); } }
@@ -57,7 +67,8 @@ async function boot() {
 
   const notice = (text, seconds = 2) => { $('notice').textContent = text; $('notice').classList.add('on'); noticeUntil = performance.now() + seconds * 1000; };
   const read = createInput((act) => {
-    if (feedback.open) return;
+    if (feedback.open || news.open) return;
+    if (act === 'news') return news.show();
     if (phone.open) { // telefon elindeyken tuşlar onun; başka bir şey açılacaksa önce telefon kapanır
       if (act === 'jump') return phone.shoot();
       if (act === 'camera' && phone.app === 'camera') return phone.flip();
@@ -70,7 +81,7 @@ async function boot() {
     if (act === 'menu') { if (!started) { if (!playing) start(); } else if (!flying && !ui?.open) { audio.toggle(false); setResting(!resting); } }
     if (act === 'full') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
     if (act === 'restart' && resting) twoStep(document.querySelector('#acts [data-act=restart]'), () => { setResting(false); start(); });
-    if (act === 'home' && resting) twoStep(document.querySelector('#acts [data-act=home]'), () => { setResting(false); showHome('Artvin Rider', map.intro, 'Sür'); });
+    if (act === 'home' && resting) twoStep(document.querySelector('#acts [data-act=home]'), () => { setResting(false); showHome('Artvin Rider', '', 'Sür'); });
     if (resting && /^(feedback|fly|map|screen)$/.test(act)) setResting(false); // moladan seçilen iş oyunun içinde açılır
     if (act === 'feedback' && feedback.ready) { if (near) leaveScreen(); if (playerOn()) screen.close(); audio.toggle(false); feedback.start(); }
     if (act === 'tune') tuning.toggle();
@@ -125,7 +136,7 @@ async function boot() {
       label: by ? `${by.name}${by.d > 60 ? `, ${by.d < 950 ? `${Math.round(by.d / 10) * 10} m` : `${(by.d / 1000).toFixed(1).replace('.', ',')} km`} uzağı` : ''}` : map.name,
       lat, lon, x: r(me.x), y: r(me.y), z: r(me.z),
       details: {
-        version: __VERSION__, map: map.id, mode: !playing ? 'menu' : flying ? 'ucus' : foot.on ? 'yaya' : 'araba', mapOpen: !!ui?.open, camera: at(cam), look: at(look), fov: r(view.camera.fov, 0),
+        version: __VERSION__, release: VERSION, map: map.id, mode: !playing ? 'menu' : flying ? 'ucus' : foot.on ? 'yaya' : 'araba', mapOpen: !!ui?.open, camera: at(cam), look: at(look), fov: r(view.camera.fov, 0),
         car: garage.car, style: sim.vehicle.setup.name, speed: r(sim.vehicle.speed * 3.6, 0), weather: sky && describe(sky), carAt: at(sim.vehicle.pos), time: r(sim.time, 1), falls: sim.falls,
         screen: [innerWidth, innerHeight, devicePixelRatio], browser: navigator.userAgent.slice(0, 300),
       },
@@ -183,11 +194,13 @@ async function boot() {
     $('menu').querySelector('h1').textContent = title; $('menu-text').textContent = text; $('start').textContent = label;
     $('menu').hidden = false; $('hud').hidden = $('touch').hidden = true; if (ui) $('map-ui').hidden = true;
   }
+  /** Molada levha kalan yolu gösterir */
+  function signKm(left) { $('maps').querySelector('[aria-current] span').textContent = left ? far(Math.max(0, track.finish - sim.near.s)) : `${String(map.km).replace('.', ',')} km`; }
   function setResting(on) {
     if (on && (flying || ui?.open)) return;
     resting = on; document.body.classList.toggle('resting', on);
     $('menu').querySelector('h1').textContent = on ? 'Mola' : 'Artvin Rider';
-    $('menu-text').textContent = `Süre ${clock(sim.time)}, düşüş ${sim.falls}${sim.offRoute ? '' : `. ${$('climb-text').textContent}`}`; $('start').textContent = 'Devam et'; $('menu').hidden = !on; $('menu-body').scrollTop = 0;
+    $('menu-text').textContent = `Süre ${clock(sim.time)}, düşüş ${sim.falls}`; signKm(on); $('start').textContent = 'Devam et'; $('menu').hidden = !on; $('menu-body').scrollTop = 0;
     if (on) { near = false; if (!playerOn()) screen.close(); } else { audio.toggle(false); if (tuning.open) tuning.toggle(); }
     $('touch').hidden = on || !document.body.classList.contains('touch');
   }
@@ -199,7 +212,7 @@ async function boot() {
     $('start').blur();
   };
   $('start').addEventListener('click', start);
-  $('start').disabled = false; $('start').textContent = 'Sür'; $('menu').classList.remove('loading');
+  $('start').disabled = false; $('start').textContent = 'Sür'; $('menu-text').textContent = ''; $('menu').classList.remove('loading');
 
   function finish() {
     let best = null;
@@ -211,22 +224,16 @@ async function boot() {
   const weather = map.world && createWeatherView(view, { world: map.world.group, clouds: map.world.group.getObjectByName('bulut')?.material, light: touch });
   const trails = map.world && createTrails(view.scene);
   // Menüdeki seçim: boşsa Artvin'in canlı havası (her açılışta böyle başlar), doluysa o hava
-  const pick = $('weather-pick');
-  let sky = null, live = null, failed = false;
-  function showWeather() {
-    const chosen = PRESETS[pick.value], w = chosen ? fromReport(chosen) : live;
-    $('weather-line').querySelector('span').textContent = live ? `Artvin’de şu an: ${describe(live)}.` : failed ? 'Artvin’in havası alınamadı.' : 'Artvin’in havası alınıyor…';
-    $('weather-line').querySelector('a').hidden = !live;
-    $('weather').hidden = !w;
-    if (chosen) $('weather').textContent = `Seçilen: ${w.label}`; else if (w) $('weather').textContent = `Artvin: ${describe(w)}`;
-    const next = w ?? fromReport(PRESETS.acik); // canlı hava yoksa olağan açık hava
-    weather.set(next, pick.dataset.now === '1' || !sky); sky = next; sim.vehicle.cover = next.ground;
+  let sky = null, live = null, failed = false, choice = PRESETS[params.get('hava')] ? params.get('hava') : '';
+  function showWeather(now = false) {
+    const w = choice ? fromReport(PRESETS[choice]) : live, next = w ?? fromReport(PRESETS.acik); // canlı hava yoksa olağan açık hava
+    picker.draw({ choice, live, failed });
+    $('weather').hidden = !w; if (w) $('weather').textContent = choice ? w.label : describe(w);
+    weather.set(next, now || !sky); sky = next; sim.vehicle.cover = next.ground;
   }
+  const picker = weather && createWeatherPicker($('pane-weather'), $('tab-weather'), (id) => { if (id === choice) return; choice = id; showWeather(true); trails.clear(); }); // elle seçilen hava hemen gelir, eski izler silinir
   if (weather) {
-    $('weather-line').hidden = false;
-    if (PRESETS[params.get('hava')]) pick.value = params.get('hava');
-    // Elle seçilen hava hemen gelir, eski izler silinir
-    pick.addEventListener('change', () => { pick.dataset.now = '1'; showWeather(); pick.dataset.now = ''; trails.clear(); pick.blur(); });
+    $('tab-weather').hidden = false;
     const refresh = () => fetchWeather().then((w) => { if (w) live = w; else failed = true; showWeather(); });
     showWeather(); refresh(); setInterval(refresh, 15 * 60_000);
   }
@@ -239,7 +246,7 @@ async function boot() {
 
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.1); last = now; acc += dt;
-    const paused = playing && (flying || resting || ui?.open || feedback.open);
+    const paused = playing && (flying || resting || ui?.open || feedback.open || news.open);
     const { car, wheels, tail } = view.model;
     const held = params.has('auto') ? null : read(); // molada da okunur: oyun kolunun menü düğmesi çalışsın
     const input = !playing || paused ? idle : held ?? autopilot(sim, 9);
@@ -289,7 +296,7 @@ async function boot() {
     else if (inside) { const r = screen.radio?.state; cockpit.setScreen(r?.playing ? r.song.title : ''); head.update(dt, v.speed); cockpit.update(dt, v, v.steer, pos, quat, view.camera, head, dive); chase.snap(); glide.t = 1;
       if (near && dive === 1) { if (!docked) { docked = true; screen.open(); panel.classList.add('at-dash'); } placeScreen(); } }
     else if (flying) { if (!feedback.open) fly.update(dt); }
-    else if (foot.on) { foot.camera(dt); if (phone.app === 'camera') phone.look(dt); else glide.apply(view.camera, dt); }
+    else if (foot.on) { foot.camera(dt); if (phone.app === 'camera') phone.look(); else glide.apply(view.camera, dt); }
     else { chase.update(dt, pos, quat, v.body.linvel(), sim.falling > 0, sim.index); glide.apply(view.camera, dt); }
     const lit = flying ? view.camera.position : foot.on ? foot.pos : pos;
     view.sun.target.position.copy(lit); view.sun.position.copy(lit).add({ x: -70, y: 110, z: -60 });
@@ -307,7 +314,7 @@ async function boot() {
       $('surface').textContent = v.grounded ? v.feel(v.wheels.find((w) => w.grounded).surface).label : 'Havada';
       const left = Math.max(0, track.finish - sim.near.s);
       $('climb-fill').style.width = `${(100 * Math.min(1, sim.near.s / track.finish)).toFixed(1)}%`;
-      $('climb-text').textContent = sim.offRoute ? (document.body.classList.contains('touch') ? 'Rota dışı' : 'Rota dışı, dönmek için R') : `${map.goal} ${left < 1000 ? `${Math.round(left / 10) * 10} m` : `${(left / 1000).toFixed(1).replace('.', ',')} km`}`;
+      $('climb-text').textContent = sim.offRoute ? (document.body.classList.contains('touch') ? 'Rota dışı' : 'Rota dışı, dönmek için R') : `${map.goal} ${far(left)}`;
       if (sim.state === 'finished') finish();
     }
     tips.step(dt, { ok: playing && !paused && !foot.on && !sim.falling && !near && !screen.isOpen && $('audio').hidden, speed: Math.abs(v.speed) });

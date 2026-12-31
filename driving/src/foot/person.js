@@ -13,6 +13,14 @@ export const OUTFITS = {
 };
 export const DEFAULT_OUTFIT = 'tisort';
 
+// Telefonlu duruşlar, bel kemiğine göre (+x sol, sağ omuz x = -0.19). at: avucun yeri, elbow: dirseğin baktığı yön,
+// fingers: parmakların gösterdiği yön (yoksa ön kol neyse o), palm: avucun baktığı yön, head: başın öne ve yana eğilmesi
+const POSES = {
+  hold: { at: [-0.085, 0.2, 0.25], elbow: [-0.5, -0.5, -0.8], palm: [0.15, 1, -0.35], head: [0.3, 0] },
+  ear: { at: [-0.15, 0.595, 0.03], elbow: [-0.3, -0.4, 1], palm: [1, 0, 0.12], head: [0.04, 0.1] },
+};
+const HAND = 0.3; // dirsekten avucun ortasına
+
 const HIP = 0.92, THIGH = 0.42, SHIN = 0.42, ANKLE = 0.08, UPPER = 0.285, FORE = 0.25;
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const noise = (i, j) => { const s = Math.sin(i * 12.99 + j * 78.23) * 43758.55; return s - Math.floor(s); };
@@ -208,26 +216,54 @@ export function createPerson(id = DEFAULT_OUTFIT, glasses = false) {
 
   // Elindeki telefon (fotoğraf çekerken görünür)
   const mobile = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.15, 0.078), new THREE.MeshLambertMaterial({ color: BLACK }));
-  mobile.position.set(0.02, -FORE - 0.1, 0.02); mobile.visible = false; arm[1].fore.add(mobile);
+  mobile.position.set(0.028, -FORE - 0.07, 0.008); mobile.visible = false; arm[1].fore.add(mobile); // avucun içinde
   const down = new THREE.Vector3(0, -1, 0), want = new THREE.Vector3(), turn = new THREE.Quaternion();
+
+  // --- Telefonlu duruşlar: kol, avuç istenen yere gelecek biçimde dirsekten bükülür ---
+  const goal = { at: new THREE.Vector3(), elbow: new THREE.Vector3(), palm: new THREE.Vector3() }, nod = [0, 0];
+  const S = new THREE.Vector3(), U = new THREE.Vector3(), P = new THREE.Vector3(), E = new THREE.Vector3(), F = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), basis = new THREE.Matrix4(), upQ = new THREE.Quaternion(), foreQ = new THREE.Quaternion();
+  let posing = null, weight = 0, fresh = true;
+  /** -y ekseni along yönünde, +x ekseni palm'a olabildiğince yakın */
+  function orient(q, along, palm) {
+    Y.copy(along).negate().normalize(); X.copy(palm).addScaledVector(Y, -palm.dot(Y)).normalize(); Z.crossVectors(X, Y);
+    return q.setFromRotationMatrix(basis.makeBasis(X, Y, Z));
+  }
+  function reach(dt) {
+    const to = POSES[posing];
+    weight += ((to ? 1 : 0) - weight) * (1 - Math.exp(-11 * dt));
+    if (to) { // duruştan duruşa da yumuşak geçer
+      const k = fresh ? 1 : 1 - Math.exp(-10 * dt); fresh = false;
+      for (const key of ['at', 'elbow', 'palm']) goal[key].lerp(want.fromArray(to[key]), k);
+      for (let i = 0; i < 2; i++) nod[i] += (to.head[i] - nod[i]) * k;
+    }
+    if (weight < 0.01) { fresh = true; return; }
+    const { up, fore } = arm[1];
+    S.copy(up.position); U.copy(goal.at).sub(S);
+    const d = Math.min(UPPER + HAND - 0.002, Math.max(Math.abs(UPPER - HAND) + 0.002, U.length())); U.normalize();
+    const cos = (UPPER * UPPER + d * d - HAND * HAND) / (2 * UPPER * d);
+    P.copy(goal.elbow).addScaledVector(U, -goal.elbow.dot(U)).normalize();
+    E.copy(S).addScaledVector(U, UPPER * cos).addScaledVector(P, UPPER * Math.sqrt(1 - cos * cos));
+    F.copy(S).addScaledVector(U, d).sub(E).normalize();
+    orient(upQ, want.copy(E).sub(S), goal.palm); orient(foreQ, F, goal.palm);
+    foreQ.premultiply(turn.copy(upQ).invert());
+    up.quaternion.slerp(upQ, weight); fore.quaternion.slerp(foreQ, weight);
+    neck.rotation.x += nod[0] * weight; neck.rotation.z += nod[1] * weight;
+  }
 
   const gait = createGait({ root, lean, hips, waist, neck, arm, leg }, { HIP, THIGH, SHIN, ANKLE });
   return {
     group: root, dress, get outfit() { return outfit; }, get glasses() { return shades; },
     /** Her karede; state için gait.js'e bak. true: bir ayak yere bastı */
-    update: (dt, state) => gait(dt, state),
-    /** Telefonlu duruş, update'ten sonra çağrılır: 'hold' göğüs hizasında bakar, 'ear' kulağında, null telefonu cebine koyar */
-    pose(name) {
-      mobile.visible = !!name;
-      const { up, fore } = arm[1];
-      if (name === 'hold') { up.rotation.set(-0.3, 0, -0.06); fore.rotation.set(-1.35, 0.35, 0); neck.rotation.x += 0.32; }
-      else if (name === 'ear') { up.rotation.set(-0.45, 0, -0.22); fore.rotation.set(-2.45, 0.15, 0.1); neck.rotation.z -= 0.08; }
-    },
+    update(dt, state) { const step = gait(dt, state); reach(dt); mobile.visible = !!posing || weight > 0.4; return step; },
+    /** Telefonlu duruş: 'hold' göğüs hizasında bakar, 'ear' kulağında, null telefonu cebine koyar. Geçişi update yapar */
+    pose(name) { posing = name; },
+    /** Telefonu o an bırakır (arabaya binerken) */
+    drop() { posing = null; weight = 0; fresh = true; mobile.visible = false; },
     /** Sağ kolu dünyadaki bir noktaya uzatır, istenirse başı da oraya çevirir. update'ten sonra çağrılır; k: 0..1 ne kadar kalktığı */
     aim(target, k = 1, lookAt = null) {
       const { up, fore } = arm[1]; root.updateMatrixWorld(true); mobile.visible = true;
       waist.worldToLocal(want.copy(target)).sub(up.position).normalize();
-      up.quaternion.slerp(turn.setFromUnitVectors(down, want), k); fore.rotation.x += (-0.12 - fore.rotation.x) * k;
+      up.quaternion.slerp(turn.setFromUnitVectors(down, want), k); fore.quaternion.slerp(turn.setFromAxisAngle(X.set(1, 0, 0), -0.12), k);
       if (!lookAt) return;
       waist.worldToLocal(want.copy(lookAt)).sub(neck.position); want.y -= 0.15;
       neck.rotation.y += (Math.atan2(want.x, want.z) * 0.8 - neck.rotation.y) * k;

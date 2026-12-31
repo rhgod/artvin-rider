@@ -52,7 +52,10 @@ export const describe = (w) => `${w.label}${w.temp === null ? '' : `, ${Math.rou
 /** Alınamazsa null döner; oyun olağan açık havayla sürer. */
 export async function fetchWeather(get = globalThis.fetch) {
   try {
-    const res = await get(SOURCE, { signal: AbortSignal.timeout(8000) });
+    const ask = (url) => get(url, { signal: AbortSignal.timeout(8000) });
+    let res = await ask(SOURCE);
+    // İstek geri çevrilirse yerdeki kar sorulmadan yeniden denenir: hava büsbütün kaybolmasın
+    if (!res.ok) res = await ask(SOURCE.replace('snow_depth,', ''));
     return res.ok ? fromReport((await res.json()).current) : null;
   } catch {
     return null;

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { SURFACES, underfoot } from '../src/config.js';
 import { PRESETS, describe, fetchWeather, fromReport } from '../src/weather.js';
 
 test('açık havada yağış ve sis yok', () => {
@@ -27,4 +28,21 @@ test('hava alınamazsa null döner, oyun etkilenmez', async () => {
   assert.equal(await fetchWeather(async () => ({ ok: true, json: async () => ({ error: true }) })), null);
   const got = await fetchWeather(async () => ({ ok: true, json: async () => ({ current: PRESETS.yagmur }) }));
   assert.equal(got.label, 'Yağmurlu');
+});
+
+test('kar zemini örter, yağmur toprak yolu çamur yapar', () => {
+  assert.ok(fromReport(PRESETS.kar).ground.snow > 0.8 && fromReport(PRESETS.kar).ground.mud === 0);
+  assert.ok(fromReport(PRESETS.yagmur).ground.mud > 0.8 && fromReport(PRESETS.yagmur).ground.snow === 0);
+  assert.ok(fromReport({ weather_code: 0, snow_depth: 0.2 }).ground.snow === 1); // yağmasa da yerde duran kar
+  assert.deepEqual(fromReport(PRESETS.acik).ground, { snow: 0, mud: 0 });
+});
+
+test('yerin haline göre tekerleğin altındaki zemin değişir', () => {
+  const wet = { snow: 0, mud: 1 }, white = { snow: 1, mud: 0 };
+  assert.equal(underfoot('dirt', wet), 'mud');
+  assert.equal(underfoot('asphalt', wet), 'asphalt');
+  assert.equal(underfoot('asphalt', white), 'snowroad');
+  assert.equal(underfoot('ground', white), 'snow');
+  assert.equal(underfoot('dirt', null), 'dirt');
+  assert.ok(SURFACES.mud.grip < SURFACES.dirt.grip && SURFACES.snowroad.grip < SURFACES.asphalt.grip);
 });

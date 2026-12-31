@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Quaternion, Vector3 } from 'three';
 import { SURFACES } from './config.js';
+import { createTrails } from './ground.js';
 import { MAPS, loadMap, loadUI } from './maps.js';
 import { DT, Simulation } from './simulation.js';
 import { createScene } from './scene.js';
@@ -195,10 +196,11 @@ async function boot() {
   }
 
   // Artvin'in o anki havası (yalnız gerçek haritada). ?hava=kar gibi yazılırsa o hava denenir.
-  const weather = map.world && createWeatherView(view, { clouds: map.world.group.getObjectByName('bulut')?.material, light: touch });
+  const weather = map.world && createWeatherView(view, { world: map.world.group, clouds: map.world.group.getObjectByName('bulut')?.material, light: touch });
+  const trails = map.world && createTrails(view.scene);
   let sky = null;
   function showWeather(w, live) {
-    weather.set(w, !sky || !live); sky = w;
+    weather.set(w, !sky || !live); sky = w; sim.vehicle.cover = w.ground;
     $('weather').textContent = live ? `Artvin: ${describe(w)}` : `Deneme: ${w.label}`;
     $('weather-line').firstElementChild.textContent = live ? `Artvin’de şu an: ${describe(w)}.` : `Deneme havası: ${w.label}.`;
     $('weather').hidden = $('weather-line').hidden = false;
@@ -246,11 +248,12 @@ async function boot() {
       puff = 0;
       for (const w of v.wheels) {
         if (!w.grounded) continue;
-        const loose = !!SURFACES[w.surface].loose;
-        if (w.slip > 0.3 || (loose && !w.front && Math.abs(v.speed) > 6 && Math.random() < 0.6)) view.emit(w.point, loose ? '#b7a688' : '#e8e8e4');
+        const under = sim.vehicle.feel(w.surface), loose = !!under.loose;
+        if (w.slip > 0.3 || (loose && !w.front && Math.abs(v.speed) > 6 && Math.random() < 0.6)) view.emit(w.point, sim.vehicle.cover?.snow > 0.3 ? '#f2f5f8' : under === SURFACES.mud ? '#6b4d33' : loose ? '#b7a688' : '#e8e8e4');
       }
     }
     view.updatePuffs(dt);
+    if (!foot.on) trails?.update(v);
     // Menüde ve düşerken araç dışarıdan görünür
     const was = inside; inside = chase.driver && playing && !resting && !sim.falling && !flying && !foot.on;
     car.visible = !inside; if (inside !== was) head.reset(); moveScreen(dt);
@@ -281,7 +284,7 @@ async function boot() {
       $('time').textContent = clock(sim.time); $('falls').textContent = `Düşüş: ${sim.falls}`;
       $('speed').textContent = Math.round(Math.abs(v.speed) * 3.6);
       $('gear').textContent = v.gear < 0 ? 'G' : v.gear; $('rev').style.width = `${Math.min(100, (100 * v.rpm) / v.setup.car.engine.redline).toFixed(0)}%`;
-      $('surface').textContent = v.grounded ? SURFACES[v.wheels.find((w) => w.grounded).surface].label : 'Havada';
+      $('surface').textContent = v.grounded ? v.feel(v.wheels.find((w) => w.grounded).surface).label : 'Havada';
       const left = Math.max(0, track.finish - sim.near.s);
       $('climb-fill').style.width = `${(100 * Math.min(1, sim.near.s / track.finish)).toFixed(1)}%`;
       $('climb-text').textContent = sim.offRoute ? (document.body.classList.contains('touch') ? 'Rota dışı' : 'Rota dışı, dönmek için R') : `${map.goal} ${left < 1000 ? `${Math.round(left / 10) * 10} m` : `${(left / 1000).toFixed(1).replace('.', ',')} km`}`;

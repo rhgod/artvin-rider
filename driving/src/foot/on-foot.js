@@ -111,6 +111,7 @@ export function createOnFoot({ RAPIER, sim, track, view, world, sound, notice, c
   let helped = 0, still = 0, spot = null, spotAge = 9, falls = 0, camSnap = true;
   function mode(on) { document.body.classList.toggle('walking', on); pad.hidden = !(on && touch()); stick.hidden = true; move = look = null; jump = 0; lift0 = null; }
   const api = {
+    held: false,
     get on() { return walker.on; }, get pos() { return pos; }, get yaw() { return walker.yaw; }, get speed() { return walker.speed; }, walker, person,
     /** İnerken ya da binerken */
     get moving() { return !!ride; },
@@ -136,7 +137,7 @@ export function createOnFoot({ RAPIER, sim, track, view, world, sound, notice, c
     /** Fizik adımı. input: createInput'un verdiği sürüş girdisi */
     step(dt, input) {
       prev.copy(walker.pos);
-      if (ride) { walker.step(dt, {}); return; }
+      if (ride || api.held) { walker.step(dt, {}); return; } // held: elinde telefon, yerinde durur
       let f = input.throttle - input.brake, l = input.steer; if (move) { f -= move.dy; l -= move.dx; }
       const stickY = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.connected && p.mapping === 'standard')?.axes[1] ?? 0; if (Math.abs(stickY) > 0.15) f -= stickY;
       const n = Math.max(1, Math.hypot(f, l)); f /= n; l /= n;

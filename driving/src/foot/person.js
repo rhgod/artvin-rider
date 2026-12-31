@@ -206,10 +206,32 @@ export function createPerson(id = DEFAULT_OUTFIT, glasses = false) {
   }
   dress();
 
+  // Elindeki telefon (fotoğraf çekerken görünür)
+  const mobile = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.15, 0.078), new THREE.MeshLambertMaterial({ color: BLACK }));
+  mobile.position.set(0.02, -FORE - 0.1, 0.02); mobile.visible = false; arm[1].fore.add(mobile);
+  const down = new THREE.Vector3(0, -1, 0), want = new THREE.Vector3(), turn = new THREE.Quaternion();
+
   const gait = createGait({ root, lean, hips, waist, neck, arm, leg }, { HIP, THIGH, SHIN, ANKLE });
   return {
     group: root, dress, get outfit() { return outfit; }, get glasses() { return shades; },
     /** Her karede; state için gait.js'e bak. true: bir ayak yere bastı */
     update: (dt, state) => gait(dt, state),
+    /** Telefonlu duruş, update'ten sonra çağrılır: 'hold' göğüs hizasında bakar, 'ear' kulağında, null telefonu cebine koyar */
+    pose(name) {
+      mobile.visible = !!name;
+      const { up, fore } = arm[1];
+      if (name === 'hold') { up.rotation.set(-0.3, 0, -0.06); fore.rotation.set(-1.35, 0.35, 0); neck.rotation.x += 0.32; }
+      else if (name === 'ear') { up.rotation.set(-0.45, 0, -0.22); fore.rotation.set(-2.45, 0.15, 0.1); neck.rotation.z -= 0.08; }
+    },
+    /** Sağ kolu dünyadaki bir noktaya uzatır, istenirse başı da oraya çevirir. update'ten sonra çağrılır; k: 0..1 ne kadar kalktığı */
+    aim(target, k = 1, lookAt = null) {
+      const { up, fore } = arm[1]; root.updateMatrixWorld(true); mobile.visible = true;
+      waist.worldToLocal(want.copy(target)).sub(up.position).normalize();
+      up.quaternion.slerp(turn.setFromUnitVectors(down, want), k); fore.rotation.x += (-0.12 - fore.rotation.x) * k;
+      if (!lookAt) return;
+      waist.worldToLocal(want.copy(lookAt)).sub(neck.position); want.y -= 0.15;
+      neck.rotation.y += (Math.atan2(want.x, want.z) * 0.8 - neck.rotation.y) * k;
+      neck.rotation.x += (-Math.atan2(want.y, Math.hypot(want.x, want.z)) * 0.7 - neck.rotation.x) * k;
+    },
   };
 }

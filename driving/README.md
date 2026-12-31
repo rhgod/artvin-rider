@@ -45,6 +45,10 @@ Araba durunca **E** (telefonda "Arabadan in") ile inilir, yanındayken yine **E*
 | `src/foot/gait.js` | Karakterin hareketleri: adım, koşu, zıplama, iniş, yüzme, oturma |
 | `src/foot/scenery.js` | Yalnız yayanın dokunduğu yapılar: kale, iskele, seyir terası, duvarlar |
 | `src/foot/on-foot.js` | Tuşlar, telefon düğmeleri, kamera, ayak sesi |
+| `src/foot/phone.js` | Karakterin telefonu: ana ekran, kamera (selfie) |
+| `src/foot/phone-call.js` | Telefondaki arama uygulaması |
+
+Yayayken **Q** (dokunmatikte "Telefon") telefonu çıkarır; ana ekranda Kamera ve Arama var. Yeni uygulama `phone.js` içindeki `APPS` listesine eklenir. Kamerada **C** ön/arka kamera, **Boşluk** çeker, sürükleyince açı değişir. Fotoğraf PNG olarak iner ve tarayıcı izin verirse panoya kopyalanır.
 
 Karaktere yakından bakmak için `npm run dev` açıkken `/dev/kisi.html` (`?yakin`, `?kiyafet=takim`, `?gozluk`, `?hepsi`), harekete kare kare bakmak için `/dev/hareket.html` (`?hiz=5.6`, `?zipla`, `?yuz`, `?bin`, `?egim=0.3`).
 

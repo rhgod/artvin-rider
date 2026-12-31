@@ -1,0 +1,70 @@
+#photo-act { display: none !important; } .walking:not(.flying) #photo-act { display: flex !important; }
+body.phone :is(#foot-act, #foot-help, #foot-touch, #foot-stick) { display: none !important; }
+body.lens :is(#hud, #map-ui, #touch) { display: none !important; }
+
+/* Cepten çıkan telefon: sağ altta, oyun arkada görünür */
+#pocket { position: fixed; z-index: 30; right: calc(var(--sr) + 22px); bottom: calc(var(--sb) + 14px); width: 236px; height: min(468px, calc(100dvh - 28px)); display: flex; flex-direction: column; color: #fff; border: 9px solid #101114; border-radius: 34px; box-shadow: 0 0 0 2px #5b5e66, 0 18px 50px #0007; overflow: hidden; background: linear-gradient(160deg, #24405a, #2f6b45 70%, #14261c); animation: rise 0.25s cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes rise { from { transform: translateY(105%); } }
+#pocket button { font-family: inherit; color: #fff; background: none; border: 0; cursor: pointer; }
+#pocket button:focus-visible { outline: 3px solid var(--red); outline-offset: -3px; }
+#pocket .status { display: flex; justify-content: space-between; padding: 8px 18px 4px; font-size: 12px; font-weight: 700; }
+#pocket .pages { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; }
+#pocket .clock { margin: 14px 0 22px; text-align: center; font-size: 46px; font-weight: 700; }
+#pocket .apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 6px; padding: 0 12px; }
+#pocket .apps button { display: grid; justify-items: center; gap: 5px; padding: 2px; font-size: 12px; }
+#pocket .apps i { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; } #pocket .apps .ico { width: 28px; height: 28px; }
+#pocket .nav { display: flex; justify-content: center; gap: 8px; padding: 6px; background: #0006; }
+#pocket .nav button { min-width: 64px; min-height: 36px; font-size: 14px; font-weight: 700; background: #ffffff1f; border-radius: 99px; }
+#pocket .app { height: 100%; padding: 4px 12px; background: #15161a; }
+#pocket h1 { margin: 8px 4px 12px; font-size: 22px; }
+#pocket .contacts { display: grid; gap: 6px; }
+#pocket .contacts button { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 8px; font-size: 16px; text-align: left; background: #ffffff14; border-radius: 12px; }
+#pocket .contacts i, #pocket .talk i { display: grid; place-items: center; font-style: normal; font-weight: 700; background: #2f6b45; border-radius: 50%; }
+#pocket .contacts i { width: 36px; height: 36px; }
+#pocket .talk { display: flex; flex-direction: column; align-items: center; height: calc(100% - 46px); text-align: center; }
+#pocket .talk i { width: 74px; height: 74px; font-size: 32px; } #pocket .talk h2 { margin: 10px 0 2px; font-size: 20px; }
+#pocket .talk p { margin: 0; font-size: 14px; color: #b9c2bd; } #pocket .talk .line { margin: 12px 0; font-size: 15px; line-height: 1.35; color: #fff; }
+#pocket .talk button { margin: auto 0 8px; width: 58px; height: 58px; flex: none; background: var(--red); border-radius: 50%; font-size: 13px; font-weight: 700; }
+#pocket .talk button::after { content: 'Kapat'; }
+@media (max-height: 520px) { #pocket { width: 204px; bottom: calc(var(--sb) + 6px); border-width: 6px; border-radius: 24px; height: calc(100dvh - 12px); } #pocket .clock { margin: 4px 0 10px; font-size: 30px; } #pocket .talk i { width: 46px; height: 46px; font-size: 20px; } }
+
+#phone { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; touch-action: none; font-family: inherit; }
+#phone-body { --short: calc(var(--long) / 2); position: relative; transform: translateY(100vh) rotate(6deg); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.3, 1); }
+#phone.up #phone-body { transform: none; }
+[data-shape=dik] #phone-body { width: var(--short); height: var(--long); }
+[data-shape=yatay] #phone-body { width: var(--long); height: var(--short); }
+#phone-screen { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; border: 9px solid #101114; border-radius: 34px; box-shadow: 0 0 0 2px #5b5e66, 0 24px 60px #0008; overflow: hidden; }
+[data-shape=yatay] #phone-screen { flex-direction: row-reverse; }
+#phone .bar { display: flex; align-items: center; justify-content: space-between; background: #000; color: #fff; }
+[data-shape=dik] .bar { padding: 0 16px; } [data-shape=dik] .bar.top { flex: 0 0 9%; } [data-shape=dik] .bar.bottom { flex: 1; }
+[data-shape=yatay] .bar { flex-direction: column; padding: 12px 0; } [data-shape=yatay] .bar.top { flex: 1; } [data-shape=yatay] .bar.bottom { flex: 0 0 18%; flex-direction: column-reverse; }
+#phone b { font-size: 14px; } [data-shape=yatay] .bar b { writing-mode: vertical-rl; }
+/* Görüntü alanı saydam: altındaki tuvalde telefonun kamerası çizilir. Fotoğrafla aynı oran (3:4) */
+#phone-view { position: relative; flex: none; }
+[data-shape=dik] #phone-view { width: 100%; aspect-ratio: 3 / 4; }
+[data-shape=yatay] #phone-view { height: 100%; aspect-ratio: 4 / 3; }
+#phone-view i { position: absolute; inset: 0; background: #000; transition: opacity 0.25s; } #phone.live #phone-view i { opacity: 0; }
+#phone-view.flash::after { content: ''; position: absolute; inset: 0; background: #fff; animation: flash 0.45s ease-out forwards; pointer-events: none; }
+@keyframes flash { from { opacity: 1; } to { opacity: 0; } }
+#phone-view p { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: max-content; max-width: 92%; margin: 0; padding: 6px 12px; text-align: center; font-size: 14px; color: #fff; background: #000b; border-radius: 99px; }
+#phone-view p:empty { display: none; }
+#phone button { display: grid; place-items: center; min-width: 40px; min-height: 40px; padding: 0; color: #fff; background: #ffffff1f; border: 0; border-radius: 50%; font-weight: 700; }
+#phone button:focus-visible { outline: 3px solid var(--red); }
+#phone-view [data-phone=zoom] { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 1; background: #0009; font-size: 14px; }
+#phone [data-phone=shoot] { width: 62px; height: 62px; background: #fff; border: 4px solid #000; box-shadow: 0 0 0 3px #fff; }
+#phone [data-phone=shoot]:active { background: #bbb; }
+#phone [data-phone=save], #phone [data-phone=flip] { width: 46px; height: 46px; }
+#phone [data-phone=save] { border-radius: 10px; background-size: cover; background-position: center; } #phone [data-phone=save]:disabled { cursor: default; }
+/* Eller */
+#phone .hand { position: absolute; width: calc(var(--long) * 0.3); height: calc(var(--long) * 0.3); pointer-events: none; overflow: visible; }
+#phone .hand.back { z-index: 0; } #phone .hand.front { z-index: 2; }
+#phone .hand .skin { fill: #d6a07f; } #phone .hand .skin2 { fill: #c88f70; } #phone .hand .sleeve { fill: var(--sleeve); }
+[data-shape=dik] .hand.back.right { right: -30%; bottom: -12%; }
+[data-shape=dik] .hand.front.right { right: -46%; bottom: -16%; }
+[data-shape=dik] .hand.left { display: none; }
+[data-shape=yatay] .hand.right { right: calc(var(--long) * -0.17); bottom: calc(var(--long) * -0.11); }
+[data-shape=yatay] .hand.left { left: calc(var(--long) * -0.17); bottom: calc(var(--long) * -0.11); transform: scaleX(-1); }
+[data-shape=yatay] .hand.front { translate: 0 calc(var(--long) * -0.015); }
+#phone-help { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); z-index: 3; width: max-content; max-width: 94vw; margin: 0; padding: 4px 12px; text-align: center; font-size: 13px; color: #fff; background: #14261cb0; border-radius: 4px; pointer-events: none; }
+@media (max-height: 520px) { #phone-help { display: none; } #phone [data-phone=shoot] { width: 52px; height: 52px; } }
+@media (max-height: 520px) { body.phone #buttons { display: none; } } /* kısa ekranda telefon düğmelerin üstüne gelmesin */

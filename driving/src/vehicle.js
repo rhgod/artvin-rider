@@ -2,7 +2,7 @@
 // Süspansiyon, lastik, motor, vites, diferansiyel ve fren kuvvetlerini biz hesaplayıp gövdeye uygularız.
 // Yerel eksenler: +Z ileri, +Y yukarı, +X sol. steer > 0 sola döner.
 import { Quaternion, Vector3 } from 'three';
-import { SURFACES } from './config.js';
+import { SURFACES, WEATHER_GRIP, underfoot } from './config.js';
 
 const DEG = Math.PI / 180, RPM = 60 / (2 * Math.PI);
 export const RIDE = 0.55; // gövde merkezinin, boş araç dururken yerden yüksekliği
@@ -30,7 +30,11 @@ export const curveAt = (curve, x) => {
 const tyre = (s, slide) => (s < 1 ? s * (1.5 - 0.5 * s * s) : slide + (1 - slide) * Math.exp(-(s - 1) * 0.8));
 
 export class Vehicle {
+  /** Haritadaki zemin türünün bu havadaki tutuşu */
+  feel(surface) { return SURFACES[WEATHER_GRIP ? underfoot(surface, this.cover) : surface]; }
+
   constructor(RAPIER, world, setup, surfaceAt) {
+    this.cover = null; // yerin hali: { snow, mud }, hava belirler
     this.RAPIER = RAPIER; this.world = world; this.surfaceAt = surfaceAt;
     this.body = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic().setCcdEnabled(true).setCanSleep(false).setAngularDamping(0.05));
@@ -152,7 +156,7 @@ export class Vehicle {
 
     // Bastığı zeminin ortalaması: direksiyon sınırı ve yardımcılar kullanır
     let mu = 0, peak = 0;
-    for (const w of this.wheels) { const f = SURFACES[w.surface]; mu += f.grip / 4; peak += f.peak / 4; }
+    for (const w of this.wheels) { const f = this.feel(w.surface); mu += f.grip / 4; peak += f.peak / 4; }
     mu *= s.grip * car.grip;
 
     // Direksiyon: hızlandıkça açı, lastiğin en iyi tuttuğu yere kadar daralır (tuşla sürüş için).
@@ -227,7 +231,7 @@ export class Vehicle {
       w.n = n; w.dist = hit.timeOfImpact - top0;
       w.point.copy(mount).addScaledVector(up, -w.dist);
       w.surface = this.surfaceAt(hit.collider, w.point.x, w.point.z);
-      const b = bump(SURFACES[w.surface], w.point.x, w.point.z) * s.rough;
+      const b = bump(this.feel(w.surface), w.point.x, w.point.z) * s.rough;
       w.rise = w.was ? clamp((b - w.bump) / dt, -1.2, 1.2) : 0; w.bump = b;
       w.length = clamp(w.dist - b - R, -0.05, ax.free);
       this.grounded++;
@@ -255,7 +259,7 @@ export class Vehicle {
       const lat = n.clone().cross(fwd), vf = pv.dot(fwd), vl = pv.dot(lat);
 
       // Lastik: tutuş zemine, araca, versiyona ve üstündeki yüke bağlı
-      const surf = SURFACES[w.surface], ref = ax.corner * g;
+      const surf = this.feel(w.surface), ref = ax.corner * g;
       const loose = surf.loose ? car.loose : 1;
       const grip = surf.grip * loose * car.grip * s.grip * (w.front ? 1 : s.gripRear) * clamp(1 - s.loadSense * (load / ref - 1), 0.6, 1.25) * (1 - hb * (1 - s.handbrakeGrip));
       const maxF = grip * load, slide = Math.min(1, surf.slide * s.slide);

@@ -34,7 +34,12 @@
   <main id="menu" class="loading">
     <h1>Artvin Rider</h1>
     <p id="menu-text">Yol dar, uçurum derin. Düşmeden yaylaya çık.</p>
-    <p id="weather-line" hidden><span></span> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Veri: Open-Meteo.com</a></p>
+    <div id="weather-line" hidden>
+      <label>Hava <select id="weather-pick">
+        <option value="">Canlı (Artvin)</option><option value="acik">Açık</option><option value="bulutlu">Parçalı bulutlu</option><option value="kapali">Kapalı</option><option value="sis">Sisli</option><option value="yagmur">Yağmurlu</option><option value="saganak">Sağanak</option><option value="kar">Karlı</option>
+      </select></label>
+      <p><span></span> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Veri: Open-Meteo.com</a></p>
+    </div>
     <div id="menu-body">
       <nav id="maps" aria-label="Harita" hidden></nav>
       <section id="garage">

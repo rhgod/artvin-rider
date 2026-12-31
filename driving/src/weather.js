@@ -1,7 +1,7 @@
 // Artvin merkezin anlık havası: Open-Meteo (ücretsiz, anahtarsız, CC BY 4.0, ticari olmayan kullanım).
 // Ekransız çalışır; görünüm weather-view.js içinde.
 export const PLACE = { name: 'Artvin', lat: 41.1828, lon: 41.8183 };
-export const SOURCE = `https://api.open-meteo.com/v1/forecast?latitude=${PLACE.lat}&longitude=${PLACE.lon}&current=temperature_2m,weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=auto`;
+export const SOURCE = `https://api.open-meteo.com/v1/forecast?latitude=${PLACE.lat}&longitude=${PLACE.lon}&current=temperature_2m,weather_code,cloud_cover,visibility,snow_depth,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=auto`;
 
 /** WMO hava kodu -> yağmur ya da kar şiddeti (0-1) */
 const RAIN = { 51: 0.2, 53: 0.3, 55: 0.4, 56: 0.25, 57: 0.4, 61: 0.4, 63: 0.65, 65: 1, 66: 0.45, 67: 0.85, 80: 0.45, 81: 0.7, 82: 1, 95: 0.8, 96: 0.9, 99: 1 };
@@ -29,7 +29,11 @@ export function fromReport(now) {
   const cloud = Math.max(clamp(num(now.cloud_cover, code * 33) / 100), rain || snow ? 0.85 : 0);
   // Rüzgâr geldiği yönle verilir (0 = kuzey); oyunda x doğu, z güney
   const a = (num(now.wind_direction_10m, 0) * Math.PI) / 180, v = Math.min(12, num(now.wind_speed_10m, 0));
-  return { label: label(code), temp: num(now.temperature_2m, null), rain, snow, fog, cloud, wind: { x: -Math.sin(a) * v, z: Math.cos(a) * v } };
+  // Yerin hali: yağan ya da yerde duran (snow_depth, metre) kar zemini örter; yağmur toprak yolu çamur yapar
+  const depth = num(now.snow_depth, 0);
+  const white = Math.max(depth > 0.01 ? clamp(0.6 + depth * 4) : 0, snow ? clamp(0.75 + snow * 0.25) : 0);
+  const ground = { snow: white, mud: !white && rain ? clamp(0.55 + rain * 0.6) : 0 };
+  return { ground, label: label(code), temp: num(now.temperature_2m, null), rain, snow, fog, cloud, wind: { x: -Math.sin(a) * v, z: Math.cos(a) * v } };
 }
 
 /** Adrese ?hava=kar gibi yazıp denemek için */
@@ -48,7 +52,10 @@ export const describe = (w) => `${w.label}${w.temp === null ? '' : `, ${Math.rou
 /** Alınamazsa null döner; oyun olağan açık havayla sürer. */
 export async function fetchWeather(get = globalThis.fetch) {
   try {
-    const res = await get(SOURCE, { signal: AbortSignal.timeout(8000) });
+    const ask = (url) => get(url, { signal: AbortSignal.timeout(8000) });
+    let res = await ask(SOURCE);
+    // İstek geri çevrilirse yerdeki kar sorulmadan yeniden denenir: hava büsbütün kaybolmasın
+    if (!res.ok) res = await ask(SOURCE.replace('snow_depth,', ''));
     return res.ok ? fromReport((await res.json()).current) : null;
   } catch {
     return null;

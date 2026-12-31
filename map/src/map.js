@@ -10,6 +10,8 @@ import { createShopSigns } from './shop-signs.js';
 import { addRoadside } from './roadside.js';
 import { addSeyir } from './seyir.js';
 
+// Yağışta boyanacak zemin ('zemin' niteliği): 0 yol değil, 1 kaplamalı yol, 2 toprak yol, 3 çakıl yol
+const wayKind = s => ({ asphalt: 1, broken: 1, town: 1, dirt: 2, gravel: 3 })[s] ?? 0;
 const CH = 500, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // Oyun metresi <-> gerçek enlem ve boylam (tools/geo.mjs ile aynı izdüşüm; (0,0) = Şavşat merkez)
@@ -29,17 +31,18 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
   const terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   for (const h of meta.chunks) {
     const { positions: pos, indices: idx, surfaces: surf } = data.chunks.get(h.k);
-    const p = new Float32Array(h.nt * 9), n = new Float32Array(h.nt * 9), c = new Uint8Array(h.nt * 9);
+    const p = new Float32Array(h.nt * 9), n = new Float32Array(h.nt * 9), c = new Uint8Array(h.nt * 9), way = new Uint8Array(h.nt * 3);
     const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
     for (let t = 0; t < h.nt; t++) {
       const v = [A, B, C]; for (let k = 0; k < 3; k++) { v[k].fromArray(pos, idx[t * 3 + k] * 3).toArray(p, t * 9 + k * 3); }
       const hx = hash(Math.round(A.x + C.x), Math.round(B.z)), sh = shades[surf[t]], col = sh[Math.floor(hx * sh.length)];
       B.sub(A); C.sub(A); B.cross(C).normalize();
+      way.fill(wayKind(SURF[surf[t]]), t * 3, t * 3 + 3);
       const r = Math.round(col.r * 255), g = Math.round(col.g * 255), b = Math.round(col.b * 255);
       for (let k = 0; k < 3; k++) { B.toArray(n, t * 9 + k * 3); c.set([r, g, b], t * 9 + k * 3); }
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3, true));
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3, true)); g.setAttribute('zemin', new THREE.BufferAttribute(way, 1));
     const m = new THREE.Mesh(g, terrainMat); m.receiveShadow = true; m.name = 'arazi ' + h.k; group.add(m);
   }
 
@@ -68,7 +71,7 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
       if (i % 2) quad(a, [(a[0] * .4 + b[0] * .6), 0, (a[2] * .4 + b[2] * .6)], 0, .07);
       const w = r.half + Math.min(a[3] ?? 0, b[3] ?? 0); if (r.half > 3.5 && Math.abs((a[3] ?? 0) - (b[3] ?? 0)) < .7) { quad(a, b, w - .3, .07); quad(a, b, -w + .3, .07); }
     }
-    for (const [p, color] of [[white, PALETTE.roadLine], [gold, PALETTE.roadGold]]) if (p.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals();
+    for (const [p, color] of [[white, PALETTE.roadLine], [gold, PALETTE.roadGold]]) if (p.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); g.setAttribute('zemin', new THREE.Uint8BufferAttribute(new Array(p.length / 3).fill(1), 1));
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.name = 'yol çizgileri'; m.receiveShadow = true; group.add(m); }
   }
 
@@ -101,9 +104,9 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
   {
     const paved = { p: [], u: [] }, by = new Map(), C = Object.fromEntries(Object.entries({ patch: '#3f4144', pale: '#77756f', hole: '#4d4338', edge: '#958976', crack: '#35373a', joint: '#6f6d66', rut: '#b9ae9b', loose: '#83786a', mud: '#5d432b', dry: '#99795a', weed: '#66803a' }).map(([k, v]) => [k, new THREE.Color(v)]));
     for (const r of meta.roads) if (r.kind === 'road' && /broken|gravel|dirt|town/.test(r.surface)) for (let i = 1; i < r.pts.length; i++) {
-      const a = r.pts[i - 1], b = r.pts[i], q = Math.floor(a[0] / 700) + ',' + Math.floor(a[2] / 700), o = by.get(q) ?? by.set(q, { p: [], c: [] }).get(q), l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, nx = -(b[2] - a[2]) / l, nz = (b[0] - a[0]) / l, up = r.surface === 'broken' ? .045 : .07, R = n => hash(a[0] * .37 + n, b[2] * .53 + i);
+      const a = r.pts[i - 1], b = r.pts[i], q = Math.floor(a[0] / 700) + ',' + Math.floor(a[2] / 700), o = by.get(q) ?? by.set(q, { p: [], c: [], w: [] }).get(q), l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, nx = -(b[2] - a[2]) / l, nz = (b[0] - a[0]) / l, up = r.surface === 'broken' ? .045 : .07, R = n => hash(a[0] * .37 + n, b[2] * .53 + i);
       const P = (t, w) => { const x = a[0] + (b[0] - a[0]) * t + nx * w, z = a[2] + (b[2] - a[2]) * t + nz * w, g = hit(x, z); return [x, (g?.y ?? a[1]) + up, z]; };
-      const add = (pts, col) => { if (pts.some(v => Math.abs(v[1] - a[1]) > 1.6)) return; for (let k = 2; k < pts.length; k++) for (const v of [pts[0], pts[k - 1], pts[k]]) { o.p.push(...v); o.c.push(col.r, col.g, col.b); } };
+      const add = (pts, col) => { if (pts.some(v => Math.abs(v[1] - a[1]) > 1.6)) return; for (let k = 2; k < pts.length; k++) for (const v of [pts[0], pts[k - 1], pts[k]]) { o.p.push(...v); o.c.push(col.r, col.g, col.b); o.w.push(wayKind(r.surface)); } };
       const strip = (w0, w1, col, j = .12, from = 0) => { if (from) { add([P(from, w0), P(from, 0), P(from, w1), P(1, w1), P(1, 0), P(1, w0)], col); return; } for (let t = 0; t < 3; t++) { const u = t / 3, v = (t + 1) / 3, e = (k, w) => w + (hash(i * 3 + k, w) - .5) * j; add([P(u, e(t, w0)), P(u, e(t, w1)), P(v, e(t + 1, w1)), P(v, e(t + 1, w0))], col); } };
       const blob = (t, w, s, col, sides = 6) => add(Array.from({ length: sides }, (_, k) => { const e = k / sides * 6.283, m = s * (.7 + .6 * R(k + t * 9)); return P(t + Math.cos(e) * m / l, clamp(w + Math.sin(e) * m, -r.half + .1, r.half - .1)); }), col);
       if (r.surface === 'broken') { for (const s of [-1, 1]) if (hash(i, s + r.pts[0][0]) < .45) { const w = s * r.half, d = s * (.25 + hash(i, w) * .7); add([P(.1, w), P(.35, w - d), P(.7, w - d * .8), P(.95, w)], C.edge); } if (R(11) < .45) { let w = (R(12) - .5) * r.half * 1.6, t = 0; for (let n = 0; n < 4; n++) { const v = clamp(w + (R(13 + n) - .5) * 1.1, -r.half, r.half); add([P(t, w - .035), P(t, w + .035), P(t + .25, v + .035), P(t + .25, v - .035)], C.crack); w = v; t += .25; } } if (R(1) < .7) { const w = (R(2) - .5) * r.half * 1.5, s = .5 + R(3) * .8, t = R(4) * .6; add([P(t, clamp(w - s, -r.half, r.half)), P(t, clamp(w + s, -r.half, r.half)), P(Math.min(1, t + .3 + R(5) * .3), clamp(w + s, -r.half, r.half)), P(Math.min(1, t + .3 + R(5) * .3), clamp(w - s, -r.half, r.half))], R(6) < .7 ? C.patch : C.pale); } for (const n of [0, 1]) if (R(7 + n * 20) < .42) { const t = R(8 + n * 20), w = (R(9 + n * 20) - .5) * r.half * 1.5, s = .25 + R(10 + n * 20) * .4; blob(t, w, s * 1.45, C.pale, 7); blob(t, w, s, C.hole); } }
@@ -113,12 +116,12 @@ export async function loadArtvinMap({ base = './data/' } = {}) {
       else { for (const s of [-1, 1]) strip(s * .95 - .32, s * .95 + .32, hash(Math.floor(i / 9), r.pts[0][0]) < .35 ? C.dry : C.mud); if (hash(Math.floor(i / 4), a[0] * 0 + r.pts[0][0]) < .8) strip(-.36, .36, C.weed, .4); if (R(5) < .16) blob(R(6), R(7) < .5 ? -.95 : .95, .55 + R(8) * .4, C.mud); }
     }
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-    for (const { p, c } of by.values()) if (p.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.name = 'yol dokusu'; m.receiveShadow = true; lod.push({ m, near: 0, far: 1100, c: g.boundingSphere.center }); group.add(m); }
+    for (const { p, c, w } of by.values()) if (p.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('zemin', new THREE.Uint8BufferAttribute(w, 1)); g.computeVertexNormals(); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.name = 'yol dokusu'; m.receiveShadow = true; lod.push({ m, near: 0, far: 1100, c: g.boundingSphere.center }); group.add(m); }
     if (paved.p.length) { // ana cadde: gri kilit parke
       const n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n; const x = cv.getContext('2d'); x.fillStyle = '#6d6a65'; x.fillRect(0, 0, n, n);
       for (let j = 0; j < 16; j++) for (let i = 0; i < 8; i++) { const v = 132 + hash(i, j * 7) * 34, o = j % 2 * 16; x.fillStyle = `rgb(${v},${v - 3},${v - 9})`; for (const e of [0, -n]) x.fillRect(i * 32 + o + 1 + e, j * 16 + 1, 30, 14); }
       const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(paved.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(paved.u, 2)); g.computeVertexNormals();
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(paved.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(paved.u, 2)); g.computeVertexNormals(); g.setAttribute('zemin', new THREE.Uint8BufferAttribute(new Array(paved.p.length / 3).fill(1), 1));
       const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.name = 'parke'; m.receiveShadow = true; group.add(m);
     }
   }

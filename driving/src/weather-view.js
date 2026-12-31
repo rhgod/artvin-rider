@@ -1,6 +1,7 @@
 // Havanın görünümü: gök, sis, ışık, bulutlar ve kameranın çevresine yağan yağmur ya da kar.
 // Açık havada haritanın alışılmış görünümü aynen kalır.
 import * as THREE from 'three';
+import { coverGround } from './ground.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v) => Math.min(1, Math.max(0, v));
 const wrap = (v, centre, size) => centre + ((((v - centre + size / 2) % size) + size) % size) - size / 2;
@@ -12,7 +13,8 @@ function flake() {
 }
 
 /** view: createScene() sonucu; light: telefonda daha az tanecik */
-export function createWeatherView({ scene, sun }, { clouds, light = false } = {}) {
+export function createWeatherView({ scene, sun }, { world, clouds, light = false } = {}) {
+  const floor = world && coverGround(world);
   const hemi = scene.children.find((o) => o.isHemisphereLight);
   const base = { sky: scene.background.clone(), fog: scene.fog.color.clone(), near: scene.fog.near, far: scene.fog.far, sun: sun.intensity, hemi: hemi.intensity };
   const tone = (hex) => new THREE.Color(hex), GREY = tone('#9aa5ac'), WET = tone('#6c7880'), WHITE = tone('#c3cbd1'), MIST = tone('#c6ced0');
@@ -29,7 +31,7 @@ export function createWeatherView({ scene, sun }, { clouds, light = false } = {}
   const rain = drops(RAIN, 2, 36, 22, (g) => new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#dbe6ee', transparent: true, opacity: 0.45, depthWrite: false })));
   const snow = drops(SNOW, 1, 26, 16, (g) => new THREE.Points(g, new THREE.PointsMaterial({ color: '#fff', size: 0.09, map: flake(), alphaTest: 0.5 })));
 
-  const now = { cloud: 0, rain: 0, snow: 0, fog: 0, x: 0, z: 0 };
+  const now = { cloud: 0, rain: 0, snow: 0, fog: 0, x: 0, z: 0, white: 0, mud: 0 };
   let goal = { ...now }, clock = 0;
 
   function fall(d, amount, camera, dt, speed, streak) {
@@ -51,7 +53,7 @@ export function createWeatherView({ scene, sun }, { clouds, light = false } = {}
   return {
     /** w: fromReport() sonucu. at: true ise geçiş yapmadan uygular. */
     set(w, at = false) {
-      goal = { cloud: w.cloud, rain: w.rain, snow: w.snow, fog: w.fog, x: w.wind.x, z: w.wind.z };
+      goal = { cloud: w.cloud, rain: w.rain, snow: w.snow, fog: w.fog, x: w.wind.x, z: w.wind.z, white: w.ground.snow, mud: w.ground.mud };
       if (at) Object.assign(now, goal);
     },
     /** Her karede, kamera yerleştikten sonra. Dönen değer araç içi ışığı için. */
@@ -59,6 +61,7 @@ export function createWeatherView({ scene, sun }, { clouds, light = false } = {}
       clock += dt;
       const k = Math.min(1, dt * 0.6);
       for (const key in now) now[key] = lerp(now[key], goal[key], k);
+      if (floor) { floor.snow.value = now.white; floor.mud.value = now.mud; }
       const over = clamp((now.cloud - 0.3) / 0.6), { rain: r, snow: s, fog: f } = now;
       scene.background.copy(base.sky).lerp(GREY, over).lerp(WET, r * 0.8).lerp(WHITE, s).lerp(MIST, f);
       scene.fog.color.copy(base.fog).lerp(scene.background, Math.max(over, f));

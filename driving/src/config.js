@@ -32,4 +32,20 @@ export const SURFACES = {
   gravel: { grip: 0.62, slide: 0.92, peak: 2, drag: 0.028, rough: 0.016, wave: 1.2, loose: 1, label: 'Çakıl' },
   dirt: { grip: 0.56, slide: 0.9, peak: 1.9, drag: 0.04, rough: 0.042, wave: 2, loose: 1, label: 'Toprak yol' },
   ground: { grip: 0.48, slide: 0.92, peak: 2.3, drag: 0.075, rough: 0.055, wave: 1.9, loose: 1, label: 'Arazi' },
+  // Havaya bağlı haller; haritada yoktur, underfoot() seçer
+  mud: { grip: 0.42, slide: 0.92, peak: 2.4, drag: 0.07, rough: 0.048, wave: 2, loose: 1, label: 'Çamur' },
+  snowroad: { grip: 0.55, slide: 0.9, peak: 1.6, drag: 0.025, rough: 0.004, wave: 2, label: 'Karlı yol' },
+  snow: { grip: 0.4, slide: 0.92, peak: 2.3, drag: 0.09, rough: 0.04, wave: 1.9, loose: 1, label: 'Kar' },
 };
+
+/** false: kar ve çamur yalnız görünür, araba eskisi gibi tutar. Kayganlığın ayarı SURFACES içinde. */
+export const WEATHER_GRIP = true;
+
+/**
+ * Tekerleğin altında asıl ne var: haritadaki zemin türü ve yerin hali ({ snow, mud }, 0-1).
+ * Karda yol dışı ve toprak/çakıl "Kar", kaplamalı yol "Karlı yol" olur; yağmurda yalnız toprak yol çamurlaşır.
+ */
+export function underfoot(surface, cover) {
+  if (cover?.snow > 0.3) return ['ground', 'dirt', 'gravel'].includes(surface) ? 'snow' : 'snowroad';
+  return cover?.mud > 0.3 && surface === 'dirt' ? 'mud' : surface;
+}

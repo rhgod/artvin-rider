@@ -22,7 +22,7 @@ Menü `index.html` + `src/menu.js`: girişte ve molada (Esc, P, "Menü") aynı p
 
 ## Hava durumu
 
-Gerçek haritada oyun, açılışta ve 15 dakikada bir Artvin merkezin havasını [Open-Meteo](https://open-meteo.com/)'dan alır (ücretsiz, anahtarsız, ticari olmayan kullanım, CC BY 4.0; kaynak bağlantısı menüde). Alınamazsa açık havayla açılır. Yalnız görüntü değişir, yol tutuşu değil. Denemek için adrese `?hava=acik|bulutlu|kapali|sis|yagmur|saganak|kar` ekle. Veri `src/weather.js`, görünüm `src/weather-view.js`.
+Gerçek haritada oyun, açılışta ve 15 dakikada bir Artvin merkezin havasını [Open-Meteo](https://open-meteo.com/)'dan alır (ücretsiz, anahtarsız, ticari olmayan kullanım, CC BY 4.0; kaynak bağlantısı menüde). Alınamazsa açık havayla açılır. Menüdeki "Hava" kutusundan başka bir hava seçilebilir; seçim saklanmaz, oyun her açılışta canlı havayla başlar. Karda (yağarken ya da yerde dururken) zemin beyazlar, lastik iz bırakır; yağmurda toprak yollar çamur olur. Tutuş da değişir (`underfoot()`, `src/config.js`: Çamur, Karlı yol, Kar; `WEATHER_GRIP = false` kayganlığı kapatır). Zemin boyaması ve izler `src/ground.js`; yol üçgenleri haritada `zemin` niteliğiyle işaretlidir. Denemek için adrese `?hava=acik|bulutlu|kapali|sis|yagmur|saganak|kar` ekle. Veri `src/weather.js`, görünüm `src/weather-view.js`.
 
 ## Dosyalar
 

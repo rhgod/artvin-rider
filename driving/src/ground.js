@@ -55,6 +55,7 @@ export function createTrails(scene) {
 
   return {
     mesh,
+    clear() { pos.array.fill(0); pos.clearUpdateRanges(); pos.needsUpdate = true; last.fill(null); next = 0; },
     update(vehicle) {
       vehicle.wheels.forEach((w, i) => {
         const kind = w.grounded && underfoot(w.surface, vehicle.cover);

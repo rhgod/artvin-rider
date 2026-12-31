@@ -198,19 +198,25 @@ async function boot() {
   // Artvin'in o anki havası (yalnız gerçek haritada). ?hava=kar gibi yazılırsa o hava denenir.
   const weather = map.world && createWeatherView(view, { world: map.world.group, clouds: map.world.group.getObjectByName('bulut')?.material, light: touch });
   const trails = map.world && createTrails(view.scene);
-  let sky = null;
-  function showWeather(w, live) {
-    weather.set(w, !sky || !live); sky = w; sim.vehicle.cover = w.ground;
-    $('weather').textContent = live ? `Artvin: ${describe(w)}` : `Deneme: ${w.label}`;
-    $('weather-line').firstElementChild.textContent = live ? `Artvin’de şu an: ${describe(w)}.` : `Deneme havası: ${w.label}.`;
-    $('weather').hidden = $('weather-line').hidden = false;
-    $('weather-line').lastElementChild.hidden = !live;
+  // Menüdeki seçim: boşsa Artvin'in canlı havası (her açılışta böyle başlar), doluysa o hava
+  const pick = $('weather-pick');
+  let sky = null, live = null, failed = false;
+  function showWeather() {
+    const chosen = PRESETS[pick.value], w = chosen ? fromReport(chosen) : live;
+    $('weather-line').querySelector('span').textContent = live ? `Artvin’de şu an: ${describe(live)}.` : failed ? 'Artvin’in havası alınamadı.' : 'Artvin’in havası alınıyor…';
+    $('weather-line').querySelector('a').hidden = !live;
+    $('weather').hidden = !w;
+    if (chosen) $('weather').textContent = `Seçilen: ${w.label}`; else if (w) $('weather').textContent = `Artvin: ${describe(w)}`;
+    const next = w ?? fromReport(PRESETS.acik); // canlı hava yoksa olağan açık hava
+    weather.set(next, pick.dataset.now === '1' || !sky); sky = next; sim.vehicle.cover = next.ground;
   }
   if (weather) {
-    const preset = PRESETS[params.get('hava')];
-    const refresh = () => fetchWeather().then((w) => { if (w) showWeather(w, true); });
-    if (preset) showWeather(fromReport(preset), false);
-    else { refresh(); setInterval(refresh, 15 * 60_000); }
+    $('weather-line').hidden = false;
+    if (PRESETS[params.get('hava')]) pick.value = params.get('hava');
+    // Elle seçilen hava hemen gelir, eski izler silinir
+    pick.addEventListener('change', () => { pick.dataset.now = '1'; showWeather(); pick.dataset.now = ''; trails.clear(); pick.blur(); });
+    const refresh = () => fetchWeather().then((w) => { if (w) live = w; else failed = true; showWeather(); });
+    showWeather(); refresh(); setInterval(refresh, 15 * 60_000);
   }
 
   // Fizik sabit adımla ilerler, görüntü iki adım arasını yumuşatır.

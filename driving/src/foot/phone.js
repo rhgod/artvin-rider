@@ -169,6 +169,7 @@ export function createPhone({ view, foot, sound, track, world, canvas, notice, o
     update(dt) {
       if (!open) return;
       if (!foot.on) { api.close(); return; }
+      if (app === 'camera') foot.person.pose('hold');
       if (app !== 'camera') {
         const d = new Date();
         if (d.getMinutes() !== minute) { minute = d.getMinutes(); const now = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); pocket.querySelector('.status span').textContent = home.querySelector('.clock').textContent = now; }
@@ -193,7 +194,7 @@ export function createPhone({ view, foot, sound, track, world, canvas, notice, o
         lens.set(p.x + fx * 0.12, p.y + 1.62, p.z + fz * 0.12).addScaledVector(dir, 0.3); aim.copy(lens); aim.y -= 0.12;
         cam.position.copy(lens); cam.lookAt(at.copy(lens).add(dir));
       }
-      who.pose(null); who.aim(aim, k, mode === 'on' ? lens : null);
+      who.aim(aim, k, mode === 'on' ? lens : null);
       cam.aspect = innerWidth / innerHeight;
       const half = Math.tan((FOV[mode] * Math.PI) / 360) * Math.min(1.7, Math.max(1, 1.2 / cam.aspect)); // dik ekranda da yüz ve omuzlar sığsın
       cam.fov = (2 * Math.atan(half / ZOOMS[mode][zoom]) * 180) / Math.PI; cam.updateProjectionMatrix();

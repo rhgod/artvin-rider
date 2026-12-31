@@ -128,7 +128,7 @@ export function createOnFoot({ RAPIER, sim, track, view, world, sound, notice, c
       scenery?.update(walker.pos.x, walker.pos.z); prev.copy(walker.pos); pos.copy(prev); mode(true); startRide(true);
       return true;
     },
-    enter() { ride = null; if (!walker.on) return; walker.enter(); scenery?.clear(); mode(false); still = 0; },
+    enter() { person.drop(); ride = null; if (!walker.on) return; walker.enter(); scenery?.clear(); mode(false); still = 0; },
     /** R: arabanın yanına dön */
     toCar() { ride = null; if (!walker.back()) notice('Arabanın yanında yer yok', 1.5); },
     zoom() { zoom = (zoom + 1) % ZOOMS.length; dist = ZOOMS[zoom]; return ['Yakın kamera', 'Uzak kamera', 'Omuz kamerası'][zoom]; },

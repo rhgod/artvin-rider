@@ -1,5 +1,5 @@
 // Menü sekmeleri: aynı panel hem girişte hem molada kullanılır. Seçili değerler sekmenin altında yazar.
-const TABS = ['car', 'style', 'person', 'help'];
+const TABS = ['car', 'style', 'weather', 'person', 'help'];
 
 export function createMenu(onTab = () => {}) {
   const $ = (id) => document.getElementById(id);
@@ -12,7 +12,7 @@ export function createMenu(onTab = () => {}) {
   for (const t of TABS) $(`tab-${t}`).addEventListener('click', () => show(t));
   $('tabs').addEventListener('keydown', (e) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!step) return;
-    show(TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length]); $(`tab-${tab}`).focus(); e.stopPropagation();
+    const open = TABS.filter((t) => !$(`tab-${t}`).hidden); show(open[(open.indexOf(tab) + step + open.length) % open.length]); $(`tab-${tab}`).focus(); e.stopPropagation();
   });
   show(TABS[0]);
   return { show, get tab() { return tab; } };

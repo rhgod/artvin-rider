@@ -93,7 +93,7 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
     sc.translate(cx, cy); sc.rotate(turn); sc.scale(k, k); sc.translate(-car.x, -car.z); draw(sc, k, { simple: true });
     const put = (x, z) => { const u = (x - car.x) * k, v = (z - car.z) * k; return [cx + u * Math.cos(turn) - v * Math.sin(turn), cy + u * Math.sin(turn) + v * Math.cos(turn)]; };
     sc.setTransform(1, 0, 0, 1, 0, 0);
-    sc.font = `700 ${12 * r}px "Trebuchet MS", sans-serif`; sc.textAlign = 'center'; sc.lineJoin = 'round';
+    sc.font = `700 ${12 * r}px Overpass, "Trebuchet MS", sans-serif`; sc.textAlign = 'center'; sc.lineJoin = 'round';
     for (const s of spots) if (s.rank < 2) { const [x, y] = put(s.x, s.z); if (Math.hypot(x - px / 2, y - px / 2) < px * .36) { sc.strokeStyle = '#fffdf4'; sc.lineWidth = 3.5 * r; sc.strokeText(s.name, x, y); sc.fillStyle = '#14261c'; sc.fillText(s.name, x, y); } }
     if (goal) { let [x, y] = put(goal.x, goal.z); const d = Math.hypot(x - px / 2, y - px / 2), m = px * .43; if (d > m) { x = px / 2 + (x - px / 2) * m / d; y = px / 2 + (y - px / 2) * m / d; sc.beginPath(); sc.arc(x, y, 6 * r, 0, 7); sc.fillStyle = BLUE; sc.strokeStyle = '#fff'; sc.lineWidth = 2.5 * r; sc.fill(); sc.stroke(); } else { sc.save(); sc.scale(r, r); pin(sc, x / r, y / r); sc.restore(); } }
     { const a = Math.PI + turn, nx = px / 2 - Math.sin(a) * px * .43, ny = px / 2 + Math.cos(a) * px * .43; sc.fillStyle = '#14261c'; sc.beginPath(); sc.arc(nx, ny, 8.5 * r, 0, 7); sc.fill(); sc.fillStyle = '#fff'; sc.textBaseline = 'middle'; sc.fillText('K', nx, ny + r * .5); sc.textBaseline = 'alphabetic'; }
@@ -143,14 +143,14 @@ export function createMapUI({ root, map, notice = () => {}, teleport, flyTo }) {
     const put = (x, z) => [W / 2 + (x - view.x) * k, H / 2 + (z - view.z) * k], boxes = []; c.textAlign = 'center'; c.lineJoin = 'round';
     for (const s of [...spots].sort((a, b) => (b === picked) - (a === picked) || a.rank - b.rank)) {
       if (s !== picked && (s.rank === 2 && k < .16 || s.rank > 2 && k < .75)) continue; const [x, y] = put(s.x, s.z); if (x < -60 || y < -20 || x > W + 60 || y > H + 20) continue;
-      const f = s.rank === 0 ? 18 : s.rank === 1 ? 15 : 13; c.font = `${s.rank < 2 ? 700 : 400} ${f}px "Trebuchet MS", sans-serif`; const w = c.measureText(s.name).width / 2 + 4, b = [x - w, y - f - 5, x + w, y + 3]; if (boxes.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue; boxes.push(b);
+      const f = s.rank === 0 ? 18 : s.rank === 1 ? 15 : 13; c.font = `${s.rank < 2 ? 700 : 400} ${f}px Overpass, "Trebuchet MS", sans-serif`; const w = c.measureText(s.name).width / 2 + 4, b = [x - w, y - f - 5, x + w, y + 3]; if (boxes.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1])) continue; boxes.push(b);
       c.beginPath(); c.arc(x, y, s.rank > 2 ? 2.5 : 3.5, 0, 7); c.fillStyle = s.rank > 2 ? RED : '#14261c'; c.strokeStyle = '#fffdf4'; c.lineWidth = 2; c.stroke(); c.fill();
       c.lineWidth = 4; c.strokeText(s.name, x, y - 7); c.fillStyle = '#14261c'; c.fillText(s.name, x, y - 7);
     }
     const t = picked ?? goal; if (t) pin(c, ...put(t.x, t.z));
     if (car.parked) parkedAt(c, ...put(car.parked.x, car.parked.z), 1.2);
     const [x, y] = put(car.x, car.z); c.save(); c.translate(x, y); c.rotate(Math.PI - car.yaw); arrow(c, 12); c.restore();
-    const unit = [50, 100, 200, 500, 1000, 2000].find(u => u * k > 60) ?? 5000; c.fillStyle = c.strokeStyle = '#14261c'; c.lineWidth = 2; c.beginPath(); c.moveTo(16, H - 22); c.lineTo(16, H - 16); c.lineTo(16 + unit * k, H - 16); c.lineTo(16 + unit * k, H - 22); c.stroke(); c.font = '13px "Trebuchet MS", sans-serif'; c.textAlign = 'left'; c.fillText(unit < 1000 ? unit + ' m' : unit / 1000 + ' km', 20, H - 22);
+    const unit = [50, 100, 200, 500, 1000, 2000].find(u => u * k > 60) ?? 5000; c.fillStyle = c.strokeStyle = '#14261c'; c.lineWidth = 2; c.beginPath(); c.moveTo(16, H - 22); c.lineTo(16, H - 16); c.lineTo(16 + unit * k, H - 16); c.lineTo(16 + unit * k, H - 22); c.stroke(); c.font = '13px Overpass, "Trebuchet MS", sans-serif'; c.textAlign = 'left'; c.fillText(unit < 1000 ? unit + ' m' : unit / 1000 + ' km', 20, H - 22);
   }
   const zoomAt = (px, py, f) => { const W = cv.clientWidth, H = cv.clientHeight, k = clamp(view.k * f, minK(), 2.5), x = view.x + (px - W / 2) / view.k, z = view.z + (py - H / 2) / view.k; view.x = x - (px - W / 2) / k; view.z = z - (py - H / 2) / k; view.k = k; dirty = true; };
   cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * .0015)); }, { passive: false });

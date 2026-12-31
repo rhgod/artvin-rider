@@ -1,7 +1,10 @@
+/* Yazı: Overpass, otoyol levhası yazısından türetilmiş açık yazı tipi (yazi/OFL.txt) */
+@font-face { font-family: Overpass; font-weight: 100 900; font-display: swap; src: url(./yazi/overpass-latin-ext.woff2) format('woff2'); unicode-range: U+D, U+20, U+A0, U+100-130, U+132-151, U+154-17F, U+181, U+186-18A, U+18E-194, U+196-199, U+19D, U+1A0-1A1, U+1A4-1A5, U+1A9, U+1AC-1B4, U+1B7, U+1C0-1F5, U+1F8-21B, U+21E-21F, U+226-233, U+237, U+242-245, U+24B-24C, U+250-254, U+256-257, U+259, U+25B, U+25F-261, U+263, U+265-266, U+268-269, U+26E-26F, U+272, U+279, U+27D-27E, U+283, U+288-28E, U+292, U+294-295, U+29E, U+2A1-2A4, U+2A6-2A7, U+2A9-2AC, U+2B0, U+2B2, U+2B7-2BA, U+2BC, U+2C7, U+2C9, U+2D6, U+2DD, U+2E1-2E3, U+300-301, U+303-304, U+306-309, U+30B-30C, U+30F, U+311, U+31B, U+323, U+326-328, U+32D, U+331, U+1E04-1E05, U+1E0C-1E0F, U+1E12-1E13, U+1E20-1E21, U+1E24-1E25, U+1E2E-1E2F, U+1E36-1E37, U+1E3C-1E3F, U+1E44-1E47, U+1E4A-1E4D, U+1E50-1E53, U+1E62-1E63, U+1E6C-1E71, U+1E80-1E85, U+1E92-1E93, U+1E9E, U+1EF2-1EF9, U+2020, U+20A1-20AB, U+20AD-20BF, U+2113, U+2C64, U+2C6D, U+2C72-2C73, U+A78B-A78D, U+A7AA; }
+@font-face { font-family: Overpass; font-weight: 100 900; font-display: swap; src: url(./yazi/overpass-latin.woff2) format('woff2'); unicode-range: U+D, U+20-7E, U+A0-FF, U+131, U+152-153, U+1D5-1D8, U+1DB-1DC, U+1DE-1DF, U+1FA-1FB, U+22A-22D, U+2BC, U+2C6, U+2DA, U+2DC, U+300-304, U+308-30A, U+323, U+1E2E-1E2F, U+1E4C-1E4D, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7, U+1ECC-1ECD, U+1ED0-1ED9, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+202F, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FFFD; }
 :root {
-  --ink: #14261c; --paper: #f4f1e4; --red: #c8372d; --green: #2f6b45; --line: #14261c40; --glass: #14261cb8;
+  --ink: #14261c; --paper: #f6f8f7; --red: #c8372d; --sign: #14548f; --lane: #f6b91a; --line: #14261c40; --glass: #14261cb8;
   --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); /* telefonun çentiği */
-  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  font-family: Overpass, "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -12,32 +15,43 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--red); outline-o
 .ico { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 kbd { font: inherit; }
 
-/* Menü: başlık ve "Sür" hep görünür, ortası gerekirse kayar. Molada (body.resting) aynı panel kullanılır. */
-#menu { position: fixed; left: calc(var(--sl) + clamp(16px, 5vw, 76px)); bottom: calc(var(--sb) + clamp(12px, 5vh, 56px)); width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px - var(--st) - var(--sb)); display: flex; flex-direction: column; padding: 18px 24px; background: var(--paper); border-radius: 6px; border-top: 8px solid var(--red); }
-#menu h1 { margin: 0 0 6px; font-size: clamp(30px, 5vw, 44px); line-height: 1; letter-spacing: -0.02em; }
-#menu p { margin: 0 0 10px; font-size: 15px; line-height: 1.4; } #menu #menu-text { margin-bottom: 14px; font-size: 16px; }
-#menu-body { flex: 0 1 auto; min-height: 0; margin: 0 -8px; padding: 3px 8px; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 14px; /* altta ya da üstte devamı varsa gölge görünür */ background: linear-gradient(var(--paper) 40%, #f4f1e400) 0 0 / 100% 36px no-repeat local, linear-gradient(#f4f1e400, var(--paper) 60%) 0 100% / 100% 36px no-repeat local, linear-gradient(#14261c38, #14261c00) 0 0 / 100% 9px no-repeat scroll, linear-gradient(#14261c00, #14261c38) 0 100% / 100% 9px no-repeat scroll; }
-.loading #menu-body { display: none; }
-#start { flex: none; width: 100%; min-height: 52px; margin-top: 14px; padding: 10px; font-size: 20px; font-weight: 700; background: var(--green); color: #fff; border: 0; border-radius: 4px; }
-#start:hover:enabled { background: #24563a; }
-#start:disabled { cursor: progress; }
-.loading #start:disabled { background: linear-gradient(90deg, #24563a 50%, var(--green) 50%); background-size: 200% 100%; animation: wait 1.6s ease-in-out infinite alternate; }
+/* Menü: üstte yol levhası, altında panel. Molada (body.resting) aynısı kullanılır; ortası gerekirse kayar. */
+#menu { position: fixed; left: calc(var(--sl) + clamp(16px, 5vw, 76px)); bottom: calc(var(--sb) + clamp(12px, 5vh, 56px)); width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px - var(--st) - var(--sb)); display: flex; flex-direction: column; }
+#menu p { margin: 0 0 10px; font-size: 16px; line-height: 1.4; }
+#sign { position: relative; flex: none; margin-bottom: 14px; padding: 20px 24px 14px; color: #fff; background: var(--sign); border-radius: 12px; }
+#sign::before { content: ""; position: absolute; inset: 5px; border: 2px solid #fff; border-radius: 8px; pointer-events: none; }
+#sign::after { content: ""; position: absolute; left: 18%; right: 18%; top: 100%; height: 14px; border: solid #8c979d; border-width: 0 9px; } /* levhanın direkleri */
+#sign .name { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#menu h1 { margin: 0; font-size: 40px; line-height: 1; font-weight: 800; letter-spacing: -0.01em; }
+button.version { position: relative; flex: none; min-height: 32px; padding: 5px 11px 3px; font-size: 15px; font-weight: 700; color: var(--ink); background: var(--lane); border: 0; border-radius: 5px; } button.version:hover { background: #ffd052; }
+#maps { display: grid; margin-top: 10px; }
+#maps > * { position: relative; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 2px 8px 0; margin: 0 -8px; font-size: 21px; font-weight: 600; color: #fff; text-decoration: none; border-radius: 5px; }
+#maps .ico { width: 24px; height: 24px; stroke-width: 3; margin-top: -2px; } #maps b { font-weight: inherit; } #maps em { padding: 3px 6px 0; font-size: 13px; line-height: 17px; font-style: normal; border: 1.5px solid #fff; border-radius: 3px; } #maps span { margin-left: auto; font-variant-numeric: tabular-nums; }
+#maps a { font-size: 17px; font-weight: 400; } #maps a:hover { background: #ffffff26; } #maps a:focus-visible, #sign button:focus-visible { outline-color: #fff; }
+.resting #maps a { display: none; }
+#menu #menu-text { margin: 6px 0 4px; } #menu-text:empty { display: none; }
+#panel { min-height: 0; display: flex; flex-direction: column; padding: 14px 24px 18px; background: var(--paper); border-radius: 12px; }
+.loading #sign { margin-bottom: 14px; }
+#menu-body { flex: 0 1 auto; min-height: 0; margin: 0 -8px; padding: 3px 8px; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 14px; /* altta ya da üstte devamı varsa gölge görünür */ background: linear-gradient(var(--paper) 40%, #f6f8f700) 0 0 / 100% 36px no-repeat local, linear-gradient(#f6f8f700, var(--paper) 60%) 0 100% / 100% 36px no-repeat local, linear-gradient(#14261c38, #14261c00) 0 0 / 100% 9px no-repeat scroll, linear-gradient(#14261c00, #14261c38) 0 100% / 100% 9px no-repeat scroll; }
+.loading #menu-body, .loading footer button:not(#start) { display: none; }
+#menu footer { flex: none; display: flex; gap: 6px; margin-top: 12px; } .loading footer { margin-top: 4px; }
+#menu footer button:not(#start), #acts button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 56px; padding: 6px 4px 3px; font-size: 13px; line-height: 1.15; white-space: nowrap; background: #14261c0f; border: 0; border-radius: 6px; }
+#menu footer button:not(#start) { width: 66px; } #menu footer button:not(#start):hover, #acts button:hover { background: #14548f26; }
+#start { flex: 1; min-width: 0; min-height: 56px; padding: 6px 10px 2px; font-size: 24px; font-weight: 800; color: var(--ink); background: var(--lane); border: 0; border-radius: 6px; }
+#start:hover:enabled { background: #ffcb3d; }
+#start:disabled { cursor: progress; font-size: 18px; }
+.loading #start:disabled { background: linear-gradient(90deg, var(--lane) 50%, #f6b91a66 50%); background-size: 200% 100%; animation: wait 1.6s ease-in-out infinite alternate; }
 @keyframes wait { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
-#maps { display: flex; gap: 8px; }
-#maps a { flex: 1; padding: 10px; text-align: center; font-size: 16px; color: inherit; text-decoration: none; border: 2px solid var(--line); border-radius: 4px; }
-#maps a:hover { border-color: var(--green); } #maps a[aria-current] { border-color: var(--green); font-weight: 700; }
-.resting #maps { display: none; }
-
-#tabs { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 12px; border-bottom: 2px solid var(--line); }
+#tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-bottom: 12px; border-bottom: 2px solid var(--line); }
 #tabs button { min-width: 0; min-height: 50px; padding: 6px 4px; font-size: 15px; font-weight: 700; line-height: 1.25; background: none; border: 0; border-bottom: 4px solid transparent; margin-bottom: -2px; }
 #tabs small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 400; color: #45554b; }
-#tabs button:hover { background: #14261c0d; } #tabs button[aria-selected=true] { color: var(--green); border-color: var(--green); }
+#tabs button:hover { background: #14261c0d; } #tabs button[aria-selected=true] { color: var(--sign); border-color: var(--sign); }
 #garage [role=tabpanel] { min-height: 176px; }
 #cars, #styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
-#garage [role=group] button { min-height: 48px; padding: 8px 10px; text-align: left; font-size: 15px; line-height: 1.2; background: none; border: 2px solid var(--line); border-radius: 4px; }
-#garage [role=group] button:hover { border-color: var(--green); }
-#garage [role=group] button[aria-pressed=true] { border-color: var(--green); background: var(--green); color: #fff; }
+#garage [role=group]:not(#skies) button { min-height: 48px; padding: 8px 10px; text-align: left; font-size: 15px; line-height: 1.2; background: none; border: 2px solid var(--line); border-radius: 4px; }
+#garage [role=group]:not(#skies) button:hover { border-color: var(--sign); }
+#garage [role=group]:not(#skies) button[aria-pressed=true] { border-color: var(--sign); background: var(--sign); color: #fff; }
 #cars i { display: block; width: 100%; height: 12px; margin-bottom: 6px; border-radius: 2px; border: 1px solid #14261c60; }
 #cars button { display: flex; flex-direction: column; } #cars b { font-size: 19px; white-space: nowrap; } #cars small { margin-top: 3px; font-size: 13px; }
 #styles small { display: inline-block; min-width: 14px; margin-right: 5px; font-size: 13px; }
@@ -48,20 +62,26 @@ kbd { font: inherit; }
 #touch-help { display: none; gap: 8px; } #touch-help dt { font-weight: 700; }
 .touch #keys { display: none; } .touch #touch-help { display: grid; }
 
-#acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(31%, 1fr)); gap: 6px; }
-#acts button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 58px; padding: 6px 2px; font-size: 13px; line-height: 1.15; background: none; border: 2px solid var(--line); border-radius: 4px; }
-#acts button:hover { border-color: var(--green); } #acts button.sure { color: #fff; background: var(--red); border-color: var(--red); }
-.resting #acts { order: -1; } body:not(.resting) #acts .in-rest { display: none; }
-body:not(.resting) #acts { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } body:not(.resting) #acts button { flex-direction: row; gap: 8px; min-height: 44px; font-size: 15px; }
+#acts { order: -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } body:not(.resting) #acts { display: none; }
+#acts button.sure { color: #fff; background: var(--red); }
+
+/* Hava: canlı hava üstte, altında gök renkleriyle seçenekler */
+#live { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 14px; text-align: left; background: none; border: 2px solid var(--line); border-radius: 6px; }
+#live span { display: block; } #live .ico { display: block; width: 30px; height: 30px; } #live b { display: block; font-size: 18px; line-height: 1.2; } #live small { font-size: 14px; }
+#live:hover { border-color: var(--sign); } #live[aria-pressed=true] { color: #fff; background: var(--sign); border-color: var(--sign); }
+#skies { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 10px; }
+#skies button { flex: 1 1 13%; min-width: 54px; min-height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 8px 2px 5px; font-size: 14px; line-height: 1; color: var(--ink); border: 0; border-radius: 5px; }
+#skies .ico { width: 28px; height: 28px; } #skies button.dark { color: #fff; }
+#skies button:hover { filter: brightness(1.06); } #skies button[aria-pressed=true] { font-weight: 700; box-shadow: inset 0 0 0 2px var(--paper); outline: 3px solid var(--sign); outline-offset: -1px; z-index: 1; }
+#skies button:focus-visible { outline: 3px solid var(--red); }
+#menu #weather-info { margin: 0; font-size: 15px; } #weather-info a { color: var(--sign); white-space: nowrap; }
 
 /* Oyun içi göstergeler */
 #hud { position: fixed; inset: 0; pointer-events: none; color: #fff; }
 #run { position: absolute; top: calc(var(--st) + 14px); left: calc(var(--sl) + 16px); display: grid; min-width: 168px; padding: 10px 14px; background: var(--glass); border-radius: 6px; }
 #run b { font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
-#run span { font-size: 14px; } #falls { margin-top: 4px; }
-#weather { margin-top: 2px; opacity: 0.85; } #weather-line { margin-bottom: 12px; } #weather-line label { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; } #weather-line p { margin: 4px 0 0; font-size: 13px; }
-#weather-pick { flex: 1; min-height: 36px; padding: 4px 8px; font: inherit; font-weight: 400; color: inherit; background: #fff; border: 2px solid #14261c40; border-radius: 4px; }
-#weather-line a { color: inherit; font-size: 12px; opacity: 0.7; white-space: nowrap; }
+#run span { font-size: 14px; } #run .line { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; } #run .version { opacity: 0.8; } #run > *, #run .line { min-width: 0; } #run span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#weather { margin-top: 2px; opacity: 0.85; } 
 #climb { height: 6px; margin: 7px 0 5px; background: #fff4; border-radius: 3px; overflow: hidden; }
 #climb i { display: block; height: 100%; width: 0; background: #fff; }
 #gauge { position: absolute; right: calc(var(--sr) + 16px); bottom: calc(var(--sb) + 16px); padding: 12px 16px; text-align: right; background: var(--glass); border-radius: 6px; }
@@ -98,27 +118,29 @@ body:not(.flying) #buttons [data-act=fly], .flying #buttons :is([data-act=menu],
 .touch #tip { font-size: 16px; text-align: center; max-width: min(400px, calc(100vw - 32px)); }
 
 @media (max-width: 560px) {
-  #menu { left: 12px; width: calc(100vw - 24px); padding: 14px 16px; } #keys { grid-template-columns: 1fr; }
-  #tabs button { font-size: 14px; } #tabs small { font-size: 12px; }
-  .touch #buttons { display: grid; grid-template-columns: repeat(3, 60px); } .touch #buttons [data-act=fly] { width: 100%; grid-column: span 1; }
+  #menu { left: 12px; width: calc(100vw - 24px); } #sign { padding: 17px 20px 10px; } #menu h1 { font-size: 32px; } #maps > * { min-height: 36px; font-size: 19px; } #panel { padding: 10px 14px 14px; } #keys { grid-template-columns: 1fr; }
+  #tabs button { font-size: 14px; } #tabs small { font-size: 12px; } #menu footer button:not(#start) { width: 60px; } #skies button { flex-basis: 22%; min-height: 62px; }
+  .touch #buttons { display: grid; grid-template-columns: repeat(3, 60px); }
   #touch div { gap: 6px; } #touch button { width: 62px; height: 70px; } #touch [data-key=hand] { width: 50px; height: 56px; font-size: 13px; }
   .touch #run { min-width: 0; width: clamp(118px, calc(100vw - 226px), 160px); } .touch #tip { top: auto; bottom: calc(var(--sb) + 226px); }
 }
 /* Yatay telefon: menü solda, araba sağda */
 @media (max-height: 460px) {
-  #menu { width: min(480px, 56vw); left: calc(var(--sl) + 12px); bottom: calc(var(--sb) + 10px); max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); padding: 10px 16px 12px; border-top-width: 6px; }
-  #menu h1 { font-size: 26px; margin-bottom: 4px; } #menu #menu-text { margin-bottom: 8px; font-size: 14px; } #menu-body { gap: 10px; } #start { min-height: 46px; margin-top: 10px; }
-  body:not(.resting) #menu #menu-text { display: none; } #tabs { margin-bottom: 8px; } #tabs button { min-height: 44px; padding: 3px 4px; } #garage [role=group] button { padding: 6px 10px; }
-  .resting #acts { grid-template-columns: repeat(6, 1fr); } #maps a { padding: 7px; } #garage [role=tabpanel] { min-height: 0; }
+  #menu { width: min(480px, 56vw); left: calc(var(--sl) + 12px); bottom: calc(var(--sb) + 8px); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+  #sign { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin-bottom: 8px; padding: 10px 14px 8px; border-radius: 8px; } #sign::before { inset: 3px; border-width: 1.5px; border-radius: 6px; } #sign::after { height: 8px; } #sign .name { gap: 8px; } #menu h1 { font-size: 21px; } button.version { min-height: 26px; padding: 4px 7px 2px; font-size: 13px; }
+  #maps { display: flex; gap: 12px; margin: 0 0 0 auto; } #maps > * { gap: 5px; min-height: 28px; padding: 2px 4px 0; margin: 0; font-size: 16px; } #maps a { font-size: 15px; } #maps .ico { width: 17px; height: 17px; } #maps em, body:not(.resting) #maps span { display: none; } #menu #menu-text { width: 100%; margin: 2px 0 0; font-size: 14px; }
+  #panel { padding: 6px 14px 10px; border-radius: 8px; } #menu-body { gap: 8px; } #menu footer { margin-top: 8px; } #menu footer button { min-height: 46px !important; } #menu footer button:not(#start) .ico { width: 18px; height: 18px; }
+  #tabs { margin-bottom: 8px; } #tabs button { min-height: 42px; padding: 3px 4px; } #garage [role=group]:not(#skies) button { padding: 6px 10px; } #garage [role=tabpanel] { min-height: 0; }
+  #acts button { flex-direction: row; min-height: 40px; gap: 5px; } #acts .ico { width: 16px; height: 16px; } #skies { margin: 5px 0 7px; } #skies button { min-height: 58px; min-width: 44px; font-size: 13px; } #live { min-height: 44px; padding: 4px 12px; }
   .touch #gauge { bottom: calc(var(--sb) + 100px); } .touch #tip { max-width: 290px; }
 }
 @media (prefers-reduced-motion: reduce) { .loading #start:disabled { animation: none; } #notice { transition: none; } }
 
-#audio { position: fixed; z-index: 5; top: calc(var(--st) + 66px); right: 16px; width: min(330px, calc(100vw - 32px)); max-height: calc(100vh - 82px); overflow-y: auto; padding: 14px 18px 16px; background: var(--paper); border-top: 8px solid var(--red); border-radius: 6px; touch-action: pan-y; }
+#audio { position: fixed; z-index: 5; top: calc(var(--st) + 66px); right: 16px; width: min(330px, calc(100vw - 32px)); max-height: calc(100vh - 82px); overflow-y: auto; padding: 14px 18px 16px; background: var(--paper); border-top: 8px solid var(--sign); border-radius: 6px; touch-action: pan-y; }
 #audio header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; } #audio h2 { margin: 0; font-size: 21px; } #audio h3 { margin: 14px 0 6px; font-size: 15px; }
-#audio button { min-height: 40px; padding: 6px 12px; font-size: 14px; background: none; border: 2px solid #14261c40; border-radius: 4px; } #audio button:hover { border-color: var(--green); }
-#audio button[aria-pressed=true] { background: var(--green); border-color: var(--green); color: #fff; }
-#audio .level { display: grid; grid-template-columns: 1fr 130px 28px; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; } #audio input { accent-color: var(--green); width: 100%; touch-action: none; } #audio output { text-align: right; font-variant-numeric: tabular-nums; }
+#audio button { min-height: 40px; padding: 6px 12px; font-size: 14px; background: none; border: 2px solid #14261c40; border-radius: 4px; } #audio button:hover { border-color: var(--sign); }
+#audio button[aria-pressed=true] { background: var(--sign); border-color: var(--sign); color: #fff; }
+#audio .level { display: grid; grid-template-columns: 1fr 130px 28px; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; } #audio input { accent-color: var(--sign); width: 100%; touch-action: none; } #audio output { text-align: right; font-variant-numeric: tabular-nums; }
 #audio .mute { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; } #audio .mute input { width: 20px; height: 20px; }
 #audio .tones { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; } #audio p { margin: 8px 0 0; font-size: 13px; }
 #audio:focus { outline: none; }
